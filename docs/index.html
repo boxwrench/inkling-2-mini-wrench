@@ -195,20 +195,31 @@ code{font-family:var(--font-mono);font-size:.88em;background:color-mix(in srgb,v
   <div class="note warn">Lesson: telling the model it may stop early works too well when it cannot check its own output. We fixed the screenshot tool first (<code>chrome-shot</code>), then ran a small sweep of what to budget.</div>
 
   <h3>The sweep</h3>
-  <p>Four runs of the same lighthouse brief, low effort, 1,200 s cap, <code>chrome-shot</code> available to all. One change per arm.</p>
+  <p>Four runs of the same lighthouse brief, low effort, 1,200 s cap, <code>chrome-shot</code> available to all. Two GPUs ran two arms at a time. One change per arm.</p>
   <div class="tablewrap"><table id="sweep">
-    <thead><tr><th>Arm</th><th>What the model is told</th><th>Wall</th><th>Checker</th><th>Looked at its output?</th></tr></thead>
+    <thead><tr><th>Arm</th><th>What the model is told</th><th>Wall</th><th>Checker</th><th>Screenshots viewed</th><th>Tool calls</th></tr></thead>
     <tbody>
-      <tr><td>S0</td><td>Nothing (no clock)</td><td class="num" data-s="S0w">pending</td><td data-s="S0c">pending</td><td data-s="S0l">pending</td></tr>
-      <tr><td>S1</td><td>Status only: percent used and phase</td><td class="num" data-s="S1w">pending</td><td data-s="S1c">pending</td><td data-s="S1l">pending</td></tr>
-      <tr><td>S2</td><td>Floor: no early finish before about 40% unless it has looked at the output</td><td class="num" data-s="S2w">pending</td><td data-s="S2c">pending</td><td data-s="S2l">pending</td></tr>
-      <tr><td>S3</td><td>Verify phase (25/55/90): look at the output at least twice before refining</td><td class="num" data-s="S3w">pending</td><td data-s="S3c">pending</td><td data-s="S3l">pending</td></tr>
+      <tr><td>S0</td><td>Nothing (no clock)</td><td class="num">1,200 s <span class="tag cap">hit the cap</span></td><td>8/8</td><td class="num">24</td><td class="num">64</td></tr>
+      <tr><td>S1</td><td>Status only: percent used and phase</td><td class="num">1,010 s</td><td>8/8</td><td class="num">18</td><td class="num">44</td></tr>
+      <tr><td>S2</td><td>Floor: no early finish before about 40% unless it has looked at the output</td><td class="num"><strong>793 s</strong></td><td>8/8</td><td class="num">18</td><td class="num">45</td></tr>
+      <tr><td>S3</td><td>Verify phase (25/55/90): look at the output at least twice before refining</td><td class="num">1,009 s</td><td>7/8 <span class="tag fail">sky stays bright</span></td><td class="num">15</td><td class="num">47</td></tr>
     </tbody></table></div>
+  <div class="pair">
+    <figure><img src="assets/sweep-s0.jpg" alt="Lighthouse in teal water with a pink sky" loading="lazy"><figcaption>S0, no clock: teal mesh-like water. Still going when the cap hit.</figcaption></figure>
+    <figure><img src="assets/sweep-s1.jpg" alt="Striped lighthouse at sunset" loading="lazy"><figcaption>S1, status only: clean sunset, 1,010 s.</figcaption></figure>
+    <figure><img src="assets/sweep-s2-night.jpg" alt="Lighthouse at night with stars and a sweeping beam" loading="lazy"><figcaption>S2, floor: night with stars and a sweeping beam, 793 s. Fastest of the four.</figcaption></figure>
+    <figure><img src="assets/sweep-s3-night.jpg" alt="Dark lighthouse silhouette with a bright sky" loading="lazy"><figcaption>S3, verify phase: the sky never darkens, which is the one failed check.</figcaption></figure>
+  </div>
+  <div class="note"><strong>What the sweep says, with one run per arm.</strong>
+    (1) The screenshot tool did most of the work: every arm, including the no-clock baseline, now looked at its output and produced a real scene, where the earlier run could not see its screenshots and stopped after a syntax check.
+    (2) The three arms that carried a clock all finished on their own before the cap, 16% to 34% sooner than the baseline, which kept going until it was cut off. S2 stopped at 65% of its budget, well past its 40% floor.
+    (3) The extra verify phase (S3) did not help: it looked at fewer screenshots and missed that the sky never darkens.
+    (4) These differences are small and each is one run. The sensible next step is to repeat S0, S1 and S2 a few times and to try a harder brief where the stopping problem was worst (the Blender shot).</div>
 
   <h2>Method and limits</h2>
   <ul>
     <li><strong>One run per cell.</strong> Differences of a few minutes or one check are within run-to-run noise.</li>
-    <li><strong>Rig:</strong> one AMD Radeon AI PRO R9700 (20 GB), Loom 0.2.0, about 108 tokens/s decode, 128K context, pi 1.7.0 with a merged LoRA adapter.</li>
+    <li><strong>Rig:</strong> one AMD Radeon AI PRO R9700 (32 GB), Loom 0.2.0, about 108 tokens/s decode, 128K context, pi 1.7.0 with a merged LoRA adapter.</li>
     <li><strong>Grading:</strong> automatic checkers where they exist (Godot, lighthouse, movie). Blender shots have none and are judged by eye.</li>
     <li><strong>Images in the request:</strong> a request with an image gets no prefix-cache reuse on this runtime, which inflates the wall time of vision runs; the harness shows each image only once for that reason.</li>
   </ul>

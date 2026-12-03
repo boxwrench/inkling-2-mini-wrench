@@ -1,15 +1,43 @@
 # Wrench: a custom-build workflow for Inkling 2 Mini
 
-The owner's build is **Inkling 2 Mini Wrenched**.
-
-Unofficial build. Based on Inkling 2 Mini by Thinking Machines Lab, the CCORE Inkling 2 Mini 3D
-Coder fine-tune and the harness-hub pi adapter.
-
-Not affiliated with or endorsed by Thinking Machines Lab, AMD or CCORE.
+<p align="center">
+  <img src="docs/assets/readme/lighthouse-hero.gif" alt="A striped lighthouse on a rocky island: the beam sweeps the sea as the sky moves from sunset to night and back" width="720">
+</p>
+<p align="center"><sub>A lighthouse the model wrote from one plain-language brief (a single Three.js HTML file, <a href="https://boxwrench.github.io/inkling-2-mini-wrench/assets/lh-high/index.html">open it live</a>). Time-lapse of one sunset-to-night cycle, recorded from the page. High reasoning effort, 776 s, passes all 8 automatic checks.</sub></p>
 
 **Results and demos:** https://boxwrench.github.io/inkling-2-mini-wrench/ (best output, plus the recent runs compared).
 
+## Speed on one GPU
+
+Measured on one **AMD Radeon AI PRO R9700** (RDNA4, 32 GB) with AMD's Loom runtime, a 128K-token context and the merged-adapter card. One run per row; sources are in the [ledger](LOOM-LEDGER.md).
+
+| What | Result | Source |
+| --- | --- | --- |
+| Decode, short prompt (1,930 in / 256 out) | **108 tok/s** median (merged-adapter card, 108.15); the plain Coder measured 108.8 to 110.1 | [speed json](benchmarks/results/loom-rt/T36/speed-merged-pi-card.json), E013 |
+| First token, short prompt | **0.42 s** | same |
+| First token, cached prefix | 0.40 s on a 32K prompt that shared its prefix, against 7.7 s cold | E015 |
+| Cold prefill, 120K tokens | 40.4 s (about 3,000 tok/s) | E013 |
+| Inside a long agent session (median 81K-token prompt) | 63.7 tok/s blended (decode tokens over the server's busy time, which includes prefill), not pure decode | [T35 run](docs/notes/T35-NOTES.md) |
+
+Tool time, not decode, dominates real runs: in the Godot runs the model itself used roughly 13 to 28 minutes of a 2-hour session ([T37 to T40 notes](T37-T40-NOTES.md)).
+
+Unofficial build. Based on Inkling 2 Mini by Thinking Machines Lab, the CCORE Inkling 2 Mini 3D
+Coder fine-tune and the harness-hub pi adapter. Not affiliated with or endorsed by Thinking Machines Lab, AMD or CCORE. The owner's build is **Inkling 2 Mini Wrenched**.
+
 **Licence:** code Apache-2.0 ([LICENSE](LICENSE)); docs, notes and results CC BY 4.0 ([LICENSE-docs](LICENSE-docs)); third-party notices in [NOTICE.md](NOTICE.md). No model weights are in this repository.
+
+## What it makes
+
+<table>
+<tr>
+<td width="50%"><img src="docs/assets/voxel-pagoda.jpg" alt="A voxel pagoda with blue tiled roofs at sunset"><br><sub><b>Voxel pagoda</b>: the model built, looked at and corrected a Three.js scene. High effort, 7/7 checks, 54 minutes. <a href="https://boxwrench.github.io/inkling-2-mini-wrench/">Video on the site.</a></sub></td>
+<td width="50%"><img src="docs/assets/python-movie.jpg" alt="A pagoda silhouetted against a huge glowing sun with birds and petals"><br><sub><b>A 60-second film in plain Python</b>: frames, sky, birds and a generated soundtrack, 6/6 checks, 16 minutes at high effort.</sub></td>
+</tr>
+<tr>
+<td width="50%"><img src="docs/assets/godot-pagoda.jpg" alt="A blocky character on a path to a five-tier voxel pagoda in Godot"><br><sub><b>A Godot game you can climb</b>: 7/7 checks, no script errors, once the harness showed the model its own errors.</sub></td>
+<td width="50%"><img src="docs/assets/blender-night.jpg" alt="A five-tier pagoda with red railings and lanterns against a sunset sky"><br><sub><b>Blender look-dev</b>: a strong still. The run hit its time cap before rendering the video, which is why we are working on stopping behaviour.</sub></td>
+</tr>
+</table>
 
 This folder is a working setup for running a customised **Inkling 2 Mini** on a local **AMD Loom**
 server, optionally stacked with the **pi LoRA**, and for proving it works with a small bench. It is
