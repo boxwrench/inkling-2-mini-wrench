@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+# godot-shot <project_folder> <out.png> [seconds=6] : run the game for N seconds at 854x480 (CPU rendering, normal run,
+# not --headless) and write ONE image: a 2x2 sheet of frames at 25/50/75/100% of the run. Read that image to see the game.
+set -u
+proj=${1:?usage: godot-shot <project_folder> <out.png> [seconds]}; png=${2:?out.png}; secs=${3:-6}
+[ -f "$proj/project.godot" ] || { echo "godot-shot: no project.godot in $proj" >&2; exit 2; }
+mkdir -p "$(dirname "$png")"; png="$(cd "$(dirname "$png")" && pwd)/$(basename "$png")"; frames=$((secs*10)); avi="${png%.png}.avi"
+here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+"$here/godot" --path "$proj" --write-movie "$avi" --fixed-fps 10 --quit-after "$frames" --resolution 854x480 > "${png%.png}.log" 2>&1
+grep -A12 "godot guard: SCRIPT ERRORS" "${png%.png}.log" >&2
+[ -s "$avi" ] || { echo "godot-shot: no movie written; see ${png%.png}.log" >&2; tail -5 "${png%.png}.log" >&2; exit 1; }
+n=$(( frames )); sel="eq(n\,$((n/4)))+eq(n\,$((n/2)))+eq(n\,$((3*n/4)))+eq(n\,$((n-1)))"
+ffmpeg -y -loglevel error -i "$avi" -vf "select='$sel',scale=640:-1,tile=2x2" -frames:v 1 "$png" && rm -f "$avi" && echo "godot-shot: wrote $png (2x2 sheet: 25/50/75/100% of ${secs}s); log ${png%.png}.log"

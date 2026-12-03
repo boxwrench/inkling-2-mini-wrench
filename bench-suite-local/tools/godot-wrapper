@@ -1,0 +1,2 @@
+#!/usr/bin/env bash
+exec "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/../godot/Godot_v4.7.2-stable_linux.x86_64" "$@"

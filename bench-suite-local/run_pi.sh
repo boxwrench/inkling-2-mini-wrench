@@ -40,6 +40,7 @@ arm_setup(){  # sets prompt, cap, grade
     gd_t1) t=t1_controller; cap=2700;; gd_t2) t=t2_game; cap=7200;; gd_t3) t=t3_pagoda; cap=10800;;
     lighthouse) t=lh_t1; cap=2700;;
     voxel_novision) t=voxel_novision; cap=2700;;
+    voxel_vision) t=voxel_vision; cap=2700;;
     pymovie) t=pymovie; cap=5400;;
     *) log "unknown arm $a"; return 1;;
   esac
@@ -50,11 +51,13 @@ arm_setup(){  # sets prompt, cap, grade
     cad_*) prompt="$ENV_NOTE"$'\n\n'"$(cat "$CAP_DIR/cad/tasks/$t.md")";;
     bl_*)  prompt="$ENV_NOTE"$'\n\n'"$(cat "$CAP_DIR/blender/tasks/$t.md")"
            [ $a = bl_fix ] && blender -b --factory-startup -P "$CAP_DIR/blender/hidden/make_broken.py" -- "$d/broken.blend" >/dev/null 2>&1;;
-    gd_*)  prompt="$ENV_NOTE"$'\n\n'"$(cat "$CAP_DIR/godot/tasks/$t.md")";;
+    gd_*)  prompt="${ENV_NOTE/Godot is not installed here./Also on PATH: godot (Godot 4.7.2 stable. A game never exits by itself: always pass --quit-after N (frames). To see your game run: godot-shot <project_folder> <out.png> [seconds] and read the png (one 2x2 sheet of frames). Godot keeps running with broken scripts and draws nothing: the last lines of every run list SCRIPT ERRORS, so read them and do not pipe them away.)}"$'\n\n'"$(cat "$CAP_DIR/godot/tasks/$t.md")";;
     # scene arms: the lighthouse brief carries its own ENV_NOTE; voxel gets the same ENV_NOTE and vendor line
     lighthouse) prompt="$(cat "$CAP_DIR/lighthouse/tasks/$t.md")"
                 mkdir -p "$d/vendor"; cp "$ROOT/benchmarks/quality/vendor/three.module.min.js" "$d/vendor/";;
     voxel_novision) prompt="$ENV_NOTE"$'\n\n'"The three.js r160 core module is at \`./vendor/three.module.min.js\`, copied into the work dir."$'\n\n'"$(cat "$SUITE/tasks/voxel/prompt_novision.txt")"
+                mkdir -p "$d/vendor"; cp "$ROOT/benchmarks/quality/vendor/three.module.min.js" "$d/vendor/";;
+    voxel_vision) prompt="$ENV_NOTE"$'\n\n'"The three.js r160 core module is at \`./vendor/three.module.min.js\`, copied into the work dir."$'\n\n'"$(cat "$SUITE/tasks/voxel/prompt_vision.txt")"
                 mkdir -p "$d/vendor"; cp "$ROOT/benchmarks/quality/vendor/three.module.min.js" "$d/vendor/";;
     # T32 derived task: Python 2D animated pagoda movie with sound (no generative models)
     pymovie) prompt="$ENV_NOTE"$'\n\n'"$(cat "$SUITE/tasks/pymovie/prompt.txt")";;
@@ -76,6 +79,7 @@ pi_call(){  # $1=prompt $2=timeout_s $3=stdout_file [$4=thinking]
   [ -n "$th" ] && args+=( --thinking "$th" )
   [ -n "$PI_TOOLS" ] && args+=( --tools "$PI_TOOLS" )
   [ -n "$PI_AGENT_DIR" ] && args+=( --agent-dir "$PI_AGENT_DIR" )
+  [ -n "${PI_EXT:-}" ] && args+=( -e "$PI_EXT" )  # extension file (T36: keep-last-images)
   [ -n "${PI_MCP:-}" ] && args+=( --approve )  # trust the work dir so .pi/mcp.json loads (T33a)
   args+=( --session-dir "$d/sessions" --session-id "pi-$a" --print "$1" )
   # Loom /metrics snapshots (owner request 2026-12-02): first call saves metrics_before, every call refreshes metrics_after
@@ -110,7 +114,7 @@ run_scene_check(){  # $1=dir; scene arms have no hidden grader, the local checke
   case $a in
     lighthouse) "$PY" "$ROOT/bench-suite-local/lighthouse/check_lighthouse.py" "$1" > "$1/lighthouse_checker.log" 2>&1
       log "   lighthouse checker: $(grep -E '^lighthouse-check:' "$1/lighthouse_checker.log" | tail -1)";;
-    voxel_novision) "$PY" "$ROOT/bench-suite-local/lighthouse/check_lighthouse.py" --generic "$1" > "$1/scene_checker.log" 2>&1
+    voxel_novision|voxel_vision) "$PY" "$ROOT/bench-suite-local/lighthouse/check_lighthouse.py" --generic "$1" > "$1/scene_checker.log" 2>&1
       log "   scene checker: $(grep -E '^scene-check:' "$1/scene_checker.log" | tail -1)";;
     pymovie) "$PY" "$ROOT/bench-suite-local/pymovie/check_pymovie.py" "$1" > "$1/pymovie_checker.log" 2>&1
       log "   pymovie checker: $(grep -E '^pymovie-check:' "$1/pymovie_checker.log" | tail -1)";;
@@ -122,7 +126,42 @@ log "=== capability (pi) $LABEL  model: $PROVIDER/$MODEL_ID  thinking: $THINKING
 for a in $ARMS; do
   iso="$ISO_BASE/$(head -c 6 /dev/urandom | od -An -tx1 | tr -d ' \n')"; d="$iso/work"; mkdir -p "$d/sessions"
   arm_setup "$d" "$a" || { rm -rf "$iso"; continue; }
-  [ "${GUIDE:-0}" = 1 ] && { GD="$CAP_DIR/${GUIDE_DIR:-guidance}"; cp "$GD/AGENTS.md" "$d/"; cp -r "$GD/toolkit" "$d/"; }
+  [ "${GUIDE:-0}" = 1 ] && { GD="$CAP_DIR/${GUIDE_DIR:-guidance}"; cp "$GD/AGENTS.md" "$d/"; cp -r "$GD/toolkit" "$d/"
+    # vision runs only (PI_EXT set): keep the model's own look-and-check renders small (owner, 2026-12-02)
+    [ -n "${PI_EXT:-}" ] && cat >> "$d/AGENTS.md" <<'VNOTE'
+
+## Looking at renders (images)
+
+You can open images with the read tool. When you render something just to look at it, set the renderer to a low
+resolution so the render itself is fast: Blender `resolution_x/y` 854x480 (or `resolution_percentage` about 44) and a
+single frame or a short range instead of the whole sequence; a Godot run with `--resolution 854x480`; a Chrome
+screenshot with `--window-size=854,480`. Do not render big and shrink afterwards. You see each image once, in the
+step after you read it, so write down what you saw and what you will change. Render the final deliverable once, at
+the size the task asks for.
+VNOTE
+    # Godot arms (all runs): the engine facts T37 showed the model could not see for itself
+    case "$a" in gd_*) cat >> "$d/AGENTS.md" <<'GNOTE'
+
+## Godot: running and looking
+
+- A game never exits by itself: always pass `--quit-after N` (frames); the `godot` on PATH adds one if you forget.
+- `godot-shot <project_folder> <out.png> [seconds]` plays the game for a few seconds at 854x480 and writes one 2x2 sheet of
+  frames; read that image to see it. It is the way to look; do not build your own `--write-movie` command.
+- A broken script does not stop Godot: the game just draws nothing (blank sky or grey). Every `godot` run ends with a
+  `SCRIPT ERRORS FOUND` block when there are any. Read it before anything else, fix, and run again. Do not pipe it away.
+- `--headless` renders nothing: use it for logic tests only, never for looking.
+GNOTE
+    ;; esac
+  }
+  # owner's starter kits (blender|cad|godot, copied from Nimo): KIT=<name> puts it in ./kit and points AGENTS.md at it
+  if [ -n "${KIT:-}" ] && [ -d "$ROOT/bench-suite-local/kits/$KIT" ]; then
+    cp -r "$ROOT/bench-suite-local/kits/$KIT" "$d/kit"; rm -rf "$d/kit/.git" "$d/kit/tests"
+    { printf '\n## Starter kit (./kit)\n\nA starter kit for this engine is in ./kit: read kit/README.md and kit/AGENTS.md first. It has helper\n'
+      printf 'libraries (kit/lib), a working example (kit/template), and tools (kit/tools: turntable, preview contact sheet,\n'
+      printf 'inspect, render with --estimate). Use them instead of writing your own. Run the tools from the work folder as\n'
+      printf 'python3 kit/tools/<tool>.py. Kit rules from kit/AGENTS.md:\n\n'; sed 's/^/> /' "$d/kit/AGENTS.md"; } >> "$d/AGENTS.md"
+    export GODOT_BIN="${GODOT_BIN:-$ROOT/tools/godot/Godot_v4.7.2-stable_linux.x86_64}"
+  fi
   free_mb=$(awk '/MemAvailable/{print int($2/1024)}' /proc/meminfo)
   tools="pi built-ins"; case $a in cad_sc_*) tools="pi built-ins; solidcraft MCP (solidcraft-cli mcp)";; esac
   log "=== $a $(date +%T) in $d (cap ${cap}s, MemAvailable ${free_mb} MB)"

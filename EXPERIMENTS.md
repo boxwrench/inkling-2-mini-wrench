@@ -51,12 +51,17 @@ One-page index of everything run or queued. Detail per run is in `LOOM-LEDGER.md
 | E046 / T33b | OpenSCAD printable pagoda (`cad_t3`) at `low`, pi 1.7.0 + merged adapter | 18/24 in 211 s; watertight/bed/height/footprint pass, `support-free` fails on finial + tiers; 7 STLs + `.scad` + renders | 18/24 | `T33-NOTES.md` |
 | E047 / T33b | SolidCraft printable pagoda (`cad_sc_t3`) at `low`, same stack | 18/24 in 770 s; SolidCraft MCP driven (18 tool calls); same `support-free` fails; 7 STLs + STEPs + `.sc` + renders | 18/24 | `T33-NOTES.md` |
 | E048 / T34 | Derived Python 2D pagoda movie (`pymovie`) at `high`, pi 1.7.0 + merged adapter | 6/6 in 988 s; 77 steps, 53,665 out tok; 60 s 720p30 MP4 with AAC (mean −23.1 dB); `low` pair (E045) 134 s, 22 s 24 fps | PASS (6/6) | `T34-NOTES.md` |
+| E049 / T35 | Blender dawn shot (`bl_t3`) at `high`, pi 1.7.0 + merged adapter | exit 124 at the 5400 s cap; 536 steps, 264,469 out tok; no MP4/poster, only `shot.blend` + 6 preview frames; `low` pair (E043) 766 s, 10 s 1080p24 MP4 | TIMED OUT (no deliverable) | `T35-NOTES.md` |
+| E050 / T35 | Blender pagoda generator (`bl_t2`) at `high`, same stack | 26/27 in 3140 s (only `surface relief` fails); 270 steps, 160,275 out tok, dec 63.7 tok/s, waste 2.80; `low` pair (E044) 19/27 in 417 s | 26/27 (up from 19/27) | `T35-NOTES.md` |
+| E051 / T36 | `low` runs with vision, pi 1.7.0 + merged adapter, keep-last-images (v1→v2→v3 show-once) | wiring PASS (smoke, 6-image no-400); Loom limits: 4 images/request (400) + any image kills prefix cache (bl_t3 5.85M prefill/54.7K decode); voxel 187 s 4/7, lighthouse 767 s 0/8→8/8, bl_t3 3,344 s delivered, g0 voxel high 3,217 s 7/7; speed 108.15 tok/s = baseline; early walls inflated (owner est. ~30/7.5/2.4 min = no file, not vision cost); 480p note + v3 inseparable | PASS (wiring); scores mixed | `T36-NOTES.md` |
 
 ## In flight
 T32 done (E043-E045: `bl_t3`, `bl_t2`, derived `pymovie`, all at `low` with pi 1.7.0 + merged
 adapter). T33a done (E042: OpenSCAD installed, SolidCraft MCP wired under pi, patch 14 diffs). T33b
 done (E046-E047: `cad_t3`, `cad_sc_t3`, both 18/24 at `low`). T34 done (E048: derived `pymovie` at
-`high`, 6/6 in 988 s). GPU 1 is free; the bench Loom is stopped.
+`high`, 6/6 in 988 s). T35 done (E049-E050: `bl_t3` at `high` timed out at the 5400 s cap with no
+MP4/poster; `bl_t2` at `high` 26/27 in 3140 s, up from 19/27 at `low`). GPU 1 is free; the bench
+Loom is stopped.
 
 ## Queued
 1. **CAD cheap arms (only if the owner asks):** `cad_t1` / `cad_sc_t1` at `low` (cap 2700 s each).

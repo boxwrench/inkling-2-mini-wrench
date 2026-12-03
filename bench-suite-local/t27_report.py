@@ -23,6 +23,11 @@ GROUPS = [
   ("T34 · pi 1.7.0 + merged adapter, high, 32K out · Python 2D pagoda movie (derived)", ["t34-pymovie-high"]),
   ("T35 · pi 1.7.0 + merged adapter, HIGH, 32K out · Blender dawn shot (bl_t3)", ["t35-bl-t3-high"]),
   ("T35 · pi 1.7.0 + merged adapter, HIGH, 32K out · Blender pagoda generator (bl_t2)", ["t35-bl-t2-high"]),
+  ("T36 · HIGH + vision · voxel pagoda (GPU 0 instance)", ["t36g0-voxel-vision-high-vision"]),
+  ("T36 · LOW + vision · Blender dawn shot (bl_t3)", ["t36-bl-t3-low-vision"]),
+  ("T40 · Godot harness fixed (guard, godot-shot, error summary), LOW + vision, guidance_v3 · Godot pagoda (gd_t3)", ["t40-gd-t3-low-vision-fixed"]),
+  ("T38 · owner kit + guidance_v4, LOW + vision (v3 extension, 480p note) · Godot pagoda (gd_t3) and Blender dawn shot (bl_t3)", ["t38-gd-t3-kit-low-vision","t38-bl-t3-kit-low-vision"]),
+  ("T37 · Godot explorable 3D pagoda (gd_t3), LOW, no vision / LOW + vision", ["t37-gd-t3-low", "t37-gd-t3-low-vision"]),
   ("T36 · LOW + vision (images readable), compaction reserve 32768", ["t36-voxel_vision-low-vision","t36-lighthouse-low-vision","t36-bl-t3-low-vision","t36-bl-t2-low-vision","t36-pymovie-low-vision"]),
  ]
 def jload(p):
@@ -65,8 +70,25 @@ def card(run, arm, sub=None):
     return (f"<div class=card><h3>{html.escape(rel)} <small>{html.escape(str(rj.get('effort','')))} · {wall}</small></h3>"
             f"<div class=stats>{stats}</div>"
             f"<p>{check_txt}{' · timed out at cap' if rj.get('timed_out') else ''}</p>{vh}<div class=th>{th}</div>{fl_html}</div>")
+NOTES = [  # (title, text, [(png in _previews, caption)])
+ ("Recent · what the T37 Godot games actually render (2026-12-02)",
+  "Both T37 runs hit the 2 h cap with the unfixed Godot setup. I played each finished game for 6 s at 854x480. "
+  "No-vision: sky and the controls hint only (runtime error in main.gd:65). Vision: grey (main.gd fails to parse: AmbientLight3D, Points, InputMouseMode do not exist). "
+  "Control: the owner's kit scene through the kit's preview tool renders fine, so 3D works here; the games were broken and the models never saw the errors.",
+  [("t37-nonvision-game.png","T37 no-vision game, 6 s"),("t37-vision-game.png","T37 vision game, 6 s"),("kit-control-scene.png","control: kit template scene, kit preview.py")]),
+ ("Recent · runs set aside",
+  "t38-bl-t3-kit-low-vision-failed-epipe-0912: died at 14 min on a client connection error (write EPIPE; server fine, 92 requests, 0 cancelled), re-run at 22:00. "
+  "t38-gd-t3-kit-low-vision-unfixed-stopped: stopped at about 1 h with the unfixed Godot tools, re-run at 22:12 with the guard, godot-shot and error summary. "
+  "T40 is the same fix on the no-kit baseline (guidance_v3), queued on GPU 1.", []),
+]
+def notes_html():
+    out = ""
+    for title, txt, figs in NOTES:
+        f = "".join(f'<figure><a href="_previews/{n}"><img src="_previews/{n}" style="width:100%;max-height:240px;object-fit:contain;background:#000;border-radius:4px"></a><figcaption>{html.escape(c)}</figcaption></figure>' for n,c in figs)
+        out += f"<h2>{html.escape(title)}</h2><div class=card><p>{html.escape(txt)}</p><div class=grid>{f}</div></div>"
+    return out
 def build():
-    body = ""
+    body = notes_html()
     for title, runs in GROUPS:
         cards = ""
         for r in runs:

@@ -59,3 +59,11 @@ bench-suite/
 # downloaded tool bundles (OpenSCAD AppImage and its extracted tree, wrapper script)
 tools/openscad/
 tools/bin/
+
+# the owner's starter kits (copied from Nimo); not ours to publish
+bench-suite-local/kits/
+bench-suite-local/capability/guidance_v4/
+
+# local engine and editor state
+tools/godot/
+.claude/

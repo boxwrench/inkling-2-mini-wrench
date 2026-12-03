@@ -62,7 +62,17 @@ Every row is a single run on the one machine below unless it says otherwise; raw
 | Sampler patch under sampling | +12.6-15.7% sampled decode; greedy text and sampled streams identical (E026) | [T14-NOTES.md](T14-NOTES.md) |
 | Coder vs Paiton (w3, `low`) | Paiton 160.4 tok/s vs Coder 110.1; lighthouse 8/8 in 149 s vs 304 s; `bl_fix` fails 1/2 on both | [T16-NOTES.md](T16-NOTES.md) |
 | DSH vs pi (stacked Coder, `low`) | lighthouse 8/8 in 830 s (DSH) vs 147 s (pi); voxel 6/7 in 108 s vs 67 s | [T27-NOTES.md](T27-NOTES.md) |
-| pi 1.7.0 at `high`, 32K output; voxel pagoda at `high`; two-pass workflow | _placeholder — fill in from T28-NOTES.md and T29-NOTES.md_ | T28/T29 |
+| pi 1.7.0 + merged adapter vs plain Coder, lighthouse at `high`, 32K output | adapter 8/8 in 12.9 min (66 steps, 50,093 out tok); plain Coder 8/8 in 45.0 min (cap hit, 151 steps) | [T28-NOTES.md](T28-NOTES.md) |
+| Same stack, voxel pagoda, `low` vs `high` | `low` 6/7 in 58 s; `high` 7/7 in 23.7 min (1,424 s), visibly richer scene | [T29-NOTES.md](T29-NOTES.md) |
+| Same stack, `low` vs `high` on the other arms | Blender pagoda generator `bl_t2`: 19/27 in 7.0 min vs 26/27 in 52.3 min. Blender dawn shot `bl_t3`: MP4 in 12.8 min vs no output at the 90 min cap (536 steps). Python movie: 6/6 in 2.2 min vs 6/6 in 16.5 min. CAD (`low` only): 18/24 on both OpenSCAD (3.5 min) and SolidCraft (12.8 min) | [T32](T32-NOTES.md) · [T33](T33-NOTES.md) · [T34](T34-NOTES.md) · [T35](T35-NOTES.md) |
+| Throughput inside real pi sessions | Pure decode on the merged-adapter card: 108.15 tok/s median, first token 0.416 s (1,930 in / 256 out; the plain Coder measured 108.8-110.1). Inside a long session (`bl_t2` at `high`, median 81,534-token prompt) the collector reports 63.7 tok/s, but that divides decode tokens by the server's total busy time, which includes prefill, so it is a blended rate, not decode speed | [T36 speed](benchmarks/results/loom-rt/T36/speed-merged-pi-card.json) · [T35-NOTES.md](T35-NOTES.md) |
+| Two-pass (low draft, then high revision) | built (`REVISE=1` in `run_pi.sh`), not run on real arms | [T29-NOTES.md](T29-NOTES.md) |
+
+**What this is and is not.** A light exploratory process, not a formal benchmark: one run per
+arm, one machine, one flavour. The adapter was trained on the base model and stacked on the Coder.
+Pass counts come from generic checkers (and the owner's graders where wired), visual ratings are a
+person's, the Blender graders are unverified on Blender 5.3, and the Python movie task is derived
+from, not identical to, the owner's video brief. Read the numbers as "what is possible here".
 
 ## Tested on
 
