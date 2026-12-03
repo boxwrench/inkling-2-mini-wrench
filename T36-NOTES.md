@@ -181,7 +181,7 @@ new-session warning. `collect.py` reproduces this table (same walls, steps and c
 - `exit 0 wall 3217s`, `scene-check: PASS 7/7`
   (`benchmarks/results/loom-rt/T36/logs/t36g0-voxel-vision-high-vision.log`). 81 steps, 47,374
   output tokens, 80 tool calls (collector). 29 `read` tool calls / 27 image blocks in the session
-  file. 7/7 is the suite's only full pass at `high` with vision in this task.
+  file. 7/7 is the suite's only full pass at `high` with vision in this task (n=1, inflated by no cache with images — any image kills prefix-cache reuse, so walls include cache-loss, not vision cost).
 - Delivered `index.html`, `hero.png`, `hero-low.png`, `pagoda.mp4` in
   `bench-runs/capability/t36g0-voxel-vision-high-vision/voxel_vision/`. In its reply the model
   says it rendered headlessly and inspected every iteration visually (`pi.out` tail).

@@ -12,7 +12,7 @@ AMD or CCORE.
   17.6 GB, attention Q8_0) via `experiments/convert-loom-bf16.py`.
 - Adapter: `harness-hub/Inkling-2-Mini-pi-adapted` (r=32, alpha=64, scale 2.0) merged in float32 to the 96
   attention tensors via `experiments/convert-loom-bf16-pi.py` → `Inkling-2-Mini-3D-Coder-pi-NVFP4.gguf`.
-  Trained on the base model, not on the Coder fine-tune; benefit is measured, not assumed (`T13-NOTES.md`).
+  Trained on the base model, not on the Coder fine-tune; benefit is measured, not assumed (`docs/notes/T13-NOTES.md`).
 - Runtime: AMD hrx-loom 0.2.0 on one Radeon AI PRO R9700 (gfx1201 / RDNA4), ROCm, preset `chat`, DSpark depth 1.
   Card `128k-sampler-pi` (`experiments/build/loom-coder/model-rdna4-markers-128k-sampler-pi.json`), context 131,072,
   `INKLING_LOOM_MEMORY=30gib`, sampler patch (`patches/loom-sampler.patch`).
@@ -21,10 +21,10 @@ AMD or CCORE.
   run per arm; the owner picks follow-ups. No over-benching (owner, `ORDERS.md` scope cut).
 - Repo state: local git, one commit `847e831` "Wrench: local workflow for Inkling 2 Mini on AMD Loom with the pi adapter".
   Working tree at handoff has uncommitted edits (see `git status`). This file is the handoff commit.
-  Pushed to a private GitHub repo `boxwrench/inkling-2-mini-wrench` at the handoff commit; do not make it public (see §6). Godot guard/godot-shot copies for a fresh checkout are in `bench-suite-local/tools/` (README there); the 140 MB engine itself is untracked.
+  GitHub repo `boxwrench/inkling-2-mini-wrench`: made PUBLIC on 2026-12-03 at the owner's instruction (code Apache-2.0, docs/results CC BY 4.0, results site on GitHub Pages from `docs/`). Weights are never in the repo. Godot guard/godot-shot copies for a fresh checkout are in `bench-suite-local/tools/` (README there); the 140 MB engine itself is untracked.
 
 Read first: `README.md`, `ORDERS.md` (newest sections, especially T32–T36, T36 trim, owner method decision),
-`LOOM-LEDGER.md`, `EXPERIMENTS.md`, `T28-NOTES.md` … `T36-NOTES.md`, `kit/README.md`, `kit/DISPATCH.md`.
+`LOOM-LEDGER.md`, `EXPERIMENTS.md`, `docs/notes/T28-NOTES.md` … `T36-NOTES.md`, `kit/README.md`, `kit/DISPATCH.md`.
 There is no `RUNNING.md` in this tree.
 
 ## 2. Rig and how to run
@@ -86,14 +86,14 @@ The v2 page `bench-suite-local/t27_report_v2.py` → `t27-report-v2.html` is awa
 | Result | Number | Source |
 | --- | --- | --- |
 | Matched decode, 1,930 in / 256 out | 110.1 tok/s, TTFT 0.414 s (E013); 109.36 tok/s 30 GiB (E017) | `LOOM-LEDGER.md` |
-| Sampler patch (E026) | +12.6–15.7% sampled decode, greedy/sampled identical | `T14-NOTES.md` |
-| DSH vs pi, lighthouse `low` | DSH 830 s vs pi 147 s, both 8/8 | `T27-NOTES.md` |
-| pi 1.7.0 adapter vs plain Coder, lighthouse `high` 32K out | adapter 8/8 in 776 s (66 steps); plain 8/8 at 2700 s cap (151 steps) | `T28-NOTES.md` |
-| Voxel pagoda, pi+adapter | `high` 7/7 in 1,424 s; `low` 6/7 in 58 s | `T29-NOTES.md` |
-| Blender `low` (pi+adapter) | `bl_t3` 766 s delivered; `bl_t2` 19/27 in 417 s | `T32-NOTES.md` |
-| Blender `high` | `bl_t3` timed out at 5400 s (no MP4); `bl_t2` 26/27 in 3140 s | `T35-NOTES.md` |
-| Python movie (derived) | `low` 6/6 in 134 s (22 s); `high` 6/6 in 988 s (60 s) | `T32-NOTES.md`, `T34-NOTES.md` |
-| CAD `low`, pagoda | OpenSCAD `cad_t3` 18/24 in 211 s; SolidCraft `cad_sc_t3` 18/24 in 770 s | `T33-NOTES.md` |
+| Sampler patch (E026) | +12.6–15.7% sampled decode, greedy/sampled identical | `docs/notes/T14-NOTES.md` |
+| DSH vs pi, lighthouse `low` | DSH 830 s vs pi 147 s, both 8/8 | `docs/notes/T27-NOTES.md` |
+| pi 1.7.0 adapter vs plain Coder, lighthouse `high` 32K out | adapter 8/8 in 776 s (66 steps); plain 8/8 at 2700 s cap (151 steps) | `docs/notes/T28-NOTES.md` |
+| Voxel pagoda, pi+adapter | `high` 7/7 in 1,424 s; `low` 6/7 in 58 s | `docs/notes/T29-NOTES.md` |
+| Blender `low` (pi+adapter) | `bl_t3` 766 s delivered; `bl_t2` 19/27 in 417 s | `docs/notes/T32-NOTES.md` |
+| Blender `high` | `bl_t3` timed out at 5400 s (no MP4); `bl_t2` 26/27 in 3140 s | `docs/notes/T35-NOTES.md` |
+| Python movie (derived) | `low` 6/6 in 134 s (22 s); `high` 6/6 in 988 s (60 s) | `docs/notes/T32-NOTES.md`, `docs/notes/T34-NOTES.md` |
+| CAD `low`, pagoda | OpenSCAD `cad_t3` 18/24 in 211 s; SolidCraft `cad_sc_t3` 18/24 in 770 s | `docs/notes/T33-NOTES.md` |
 | Vision wiring + speed | merged card 108.15 tok/s median = baseline; scores mixed, walls inflated | `T36-NOTES.md`, `benchmarks/results/loom-rt/T36/speed-merged-pi-card.json` |
 | Godot T37 (unfixed env) | `t37-gd-t3-low` exit 124 at 7200 s, grade 6/7; vision grade 3/5; both blank/broken (see §4) | `bench-runs/capability/t37-gd-t3-low/gd_t3/grade.log`, `.../t37-gd-t3-low-vision/gd_t3/grade.log` |
 
@@ -153,7 +153,7 @@ cat bench-runs/capability/t37-gd-t3-low/progress.log bench-runs/capability/t37-g
 - Strix Halo (gfx1151) and RX 7900 XT 20 GB (gfx1100) dispatch (`kit/DISPATCH.md`, `kit/TARGETS.md`) waits for the owner.
   RX 7900 XT 131K will probably not fit (17.6 GB model + ~2.4 GB left); the runbook expects the ladder to stop at 32K or lower.
 - Thinking Machines acceptable-use policy: the owner read it (2026-12-02) and raised no concern; still settle licences/weights release before any public publishing.
-  (`kit/NOTICE-draft.md`, `PROVENANCE.md`, `T30-NOTES.md` open questions). The adapter/pi/DSH/projector/tokenizer licences are not all stated locally.
+  (`kit/NOTICE-draft.md`, `PROVENANCE.md`, `docs/notes/T30-NOTES.md` open questions). The adapter/pi/DSH/projector/tokenizer licences are not all stated locally.
 - `experiments/assets/ccore-bf16` (25 shards, 50 GB) keep/delete; also `Inkling-2-Mini-3D-Coder-*-NVFP4.gguf` (33 GB) hosting.
 - `medium` Blender runs only after vision results are judged; render-and-look extension only if vision helps.
   Owner method is one `low` guided run per arm until then (`ORDERS.md`).
@@ -182,7 +182,7 @@ Next (after verifying §5):
 
 Do not:
 - Start new benches without the owner’s say (one `low` per arm is the method).
-- Push public or publish weights; the private repo creation and licence/weights checks come first.
+- Publish model weights, the pi adapter or the drafter: the repo is public but contains none of them, and their licences are marked "not stated locally" in NOTICE.md.
 - Do any Toho-character or Kaiju work: none was done here and it is out of scope.
 - Restore/disable `inkling-loom-coder.service` (8094) without asking; never use GPU 0/8094 for benches.
 - Re-run a capped arm on your own; record the cap and let the owner decide.
@@ -194,3 +194,19 @@ Do not:
 - T38/T40 final scores were not found in `LOOM-LEDGER.md` at handoff; only progress logs and `run.json` exist.
 - Owner “true” vision times (~2.4/7.5/30 min) have no file and are flagged as estimates, not measurements.
 - Production unit state (8094 stopped, enabled at login) is taken from the task statement, not from a `systemctl` read.
+
+## Status 2026-12-03
+
+Runs finished (all exit 124 at cap, GPU benches idle; n=1 per arm). Results:
+
+| Run | Setup | Grade | Out tok / cache / dec | Model → tool |
+|---|---|---|---|---|
+| T37 `t37-gd-t3-low` (E052) | `gd_t3`, `low`, no vision, unfixed env | 6/7 unfixed env | 101,525 / 97.5% / 67.8 tok/s | 1.7 m → 118.3 m |
+| T37 `t37-gd-t3-low-vision` (E053) | `gd_t3`, `low`, vision, unfixed env | 3/5 unfixed env | 50,882 / 88.3% / 65.8 tok/s | 0.0 m → 120.0 m |
+| T38 `t38-gd-t3-kit-low-vision/gd_t3` (E054) | `gd_t3`, kit, `guidance_v4`, vision, `low` | 7/7, 0 script errors | 206,548 / 79.8% / 42.2 tok/s | 3.6 m → 115.7 m |
+| T38 `t38-bl-t3-kit-low-vision/bl_t3` (E055) | `bl_t3`, kit, `guidance_v4`, vision, `low` | no auto grade; eye: five-tier night render | 164,139 / 56.5% / 34.3 tok/s | 1.3 m → 88.6 m |
+| T40 `t40-gd-t3-low-vision-fixed/gd_t3` (E056) | `gd_t3`, NO kit, fixed tools, `guidance_v3`, vision, `low` | 1/1 NOT a pass (`run/main_scene=""`) | 238,652 / 80.5% / 47.4 tok/s | 3.3 m → 116.7 m |
+
+Ledger rows added: E052–E056 in `LOOM-LEDGER.md` and `EXPERIMENTS.md`; notes in `T37-T40-NOTES.md`; `T36-NOTES.md` single sentence softened.
+Report page v2 rebuilt once to `bench-runs/capability/t27-report-v2.html` (131 links, 0 missing); live `t27_report.py` untouched.
+Open items unchanged: T38 bl eye-only (no auto grade), T38 bl EPIPE cause not confirmed, T40 main-scene failure, kit-vs-no-kit confounded, no `medium`/`high` follow-ups without owner.

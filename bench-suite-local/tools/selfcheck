@@ -1,0 +1,71 @@
+#!/usr/bin/env bash
+# selfcheck <godot|blender|cad> <folder> [deliverable ...] : public self-check against the task briefs in
+# bench-suite-local/capability/*/tasks/ (blender/tasks/*.md, cad/tasks/*.md, godot/tasks/*.md). No hidden checks.
+# Checks only what a finished run needs: godot = project.godot present, run/main_scene set and its file exists,
+# headless boot prints no SCRIPT ERRORS; blender = the brief's .blend exists and opens headless;
+# cad = the brief's .scad/.stl exists and is non-empty. Run it before you finish: only READY means ship it.
+# Usage examples:  selfcheck godot game/   selfcheck blender . scene.blend   selfcheck cad . bracket.scad bracket.stl
+# Prints PASS/FAIL lines and a final READY or NOT READY; exit 0 = READY.
+set -u
+kind=${1:?usage: selfcheck <godot|blender|cad> <folder> [deliverable ...]}
+dir=${2:?usage: selfcheck <godot|blender|cad> <folder> [deliverable ...]}
+fail=0
+pass(){ echo "PASS: $*"; }
+bad(){ echo "FAIL: $*"; fail=1; }
+done_check(){ if [ "$fail" = 0 ]; then echo "READY"; else echo "NOT READY"; fi; exit "$fail"; }
+case "$kind" in godot|blender|cad) ;; *) echo "usage: selfcheck <godot|blender|cad> <folder> [deliverable ...]" >&2; exit 2;; esac
+[ -d "$dir" ] || { echo "FAIL: no folder $dir"; echo "NOT READY"; exit 1; }
+shift 2
+if [ $# -gt 0 ]; then files=("$@"); else files=(); fi
+
+if [ "$kind" = godot ]; then
+  # project.godot exists (briefs: create the project, e.g. in game/)
+  if [ -f "$dir/project.godot" ]; then pass "project.godot exists in $dir"
+  else bad "no project.godot in $dir"; done_check; fi
+  # run/main_scene set, and its file exists
+  msc=$(sed -n 's/^run\/main_scene[[:space:]]*=[[:space:]]*//p' "$dir/project.godot" | head -1 | tr -d '"' | tr -d "'")
+  if [ -z "$msc" ]; then bad "run/main_scene is empty or missing (the game will not run)"
+  elif [ -f "$dir/${msc#res://}" ]; then pass "run/main_scene=$msc (file exists)"
+  else bad "run/main_scene=$msc but the file does not exist"; fi
+  # headless boot via the guarded wrapper prints no SCRIPT ERRORS
+  godot=""; command -v godot >/dev/null 2>&1 && godot=godot
+  [ -z "$godot" ] && [ -x "$(dirname "$0")/godot" ] && godot="$(dirname "$0")/godot"
+  [ -z "$godot" ] && [ -x "$(dirname "$0")/../../tools/bin/godot" ] && godot="$(dirname "$0")/../../tools/bin/godot"
+  if [ -z "$godot" ]; then bad "godot not on PATH (need the guarded wrapper)"
+  else
+    boot=$(timeout 120 "$godot" --headless --quit-after 5 --path "$dir" 2>&1)
+    if printf '%s\n' "$boot" | grep -q "SCRIPT ERROR"; then
+      bad "SCRIPT ERRORS on headless boot:"
+      printf '%s\n' "$boot" | grep -E "SCRIPT ERROR|Parse Error|Failed to load" | head -5
+    else pass "headless boot (quit-after 5): no SCRIPT ERRORS"; fi
+  fi
+  done_check
+fi
+
+# blender / cad: deliverable file(s) named in the brief (defaults list the brief names: scene.blend fixed.blend
+# pagoda5.blend shot.blend / bracket.scad bracket.stl enclosure.scad base.stl lid.stl assembly.stl)
+if [ ${#files[@]} -eq 0 ]; then
+  if [ "$kind" = blender ]; then cands=(scene.blend fixed.blend pagoda5.blend shot.blend)
+  else cands=(bracket.scad bracket.stl enclosure.scad base.stl lid.stl assembly.stl); fi
+  for c in "${cands[@]}"; do [ -e "$dir/$c" ] && files+=("$c") && break; done
+  if [ ${#files[@]} -eq 0 ] && [ "$kind" = cad ]; then
+    for f in "$dir"/*.scad "$dir"/*.sc "$dir"/*.stl; do [ -e "$f" ] && files+=("$(basename "$f")") && break; done
+  fi
+fi
+if [ ${#files[@]} -eq 0 ]; then
+  if [ "$kind" = blender ]; then bad "no .blend deliverable found in $dir (brief names: scene.blend, fixed.blend, pagoda5.blend, shot.blend)"
+  else bad "no .scad/.stl deliverable found in $dir (brief names: bracket.scad, bracket.stl, enclosure.scad, base/lid/assembly.stl)"; fi
+  done_check
+fi
+for rel in "${files[@]}"; do
+  f="$dir/$rel"
+  if [ ! -f "$f" ]; then bad "$rel does not exist"; continue; fi
+  if [ ! -s "$f" ]; then bad "$rel is empty"; continue; fi
+  pass "$rel exists and is non-empty"
+  if [ "$kind" = blender ]; then
+    if timeout 180 blender -b --factory-startup "$f" -noaudio >/dev/null 2>&1; then
+      pass "$rel opens with blender -b (headless)"
+    else bad "$rel does not open with blender -b"; fi
+  fi
+done
+done_check

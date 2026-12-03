@@ -44,7 +44,7 @@ The production question: the Coder (3D-code fine-tune) may be weaker at agentic 
 
 ## Stage 2 — pi adapter (only if the owner asks after Stage 1)
 
-Same trimmed arms. `run_pi.sh` and its dry run exist (`T12-NOTES.md`). The pi-adapted model is base Inkling plus a LoRA; it needs the Q4 base GGUF plus the F16 LoRA on llama.cpp (card warns about low-bit drift) or the stacked-adapter Coder GGUF exported in T13 (never loaded on a GPU). Controls: Coder under pi without the adapter, adapter under pi at `high` and `low`. Decision: tokens per solved arm and wall time at equal score, and pi against DSH for the Coder.
+Same trimmed arms. `run_pi.sh` and its dry run exist (`docs/notes/T12-NOTES.md`). The pi-adapted model is base Inkling plus a LoRA; it needs the Q4 base GGUF plus the F16 LoRA on llama.cpp (card warns about low-bit drift) or the stacked-adapter Coder GGUF exported in T13 (never loaded on a GPU). Controls: Coder under pi without the adapter, adapter under pi at `high` and `low`. Decision: tokens per solved arm and wall time at equal score, and pi against DSH for the Coder.
 
 ## Parked (do not start without new evidence)
 

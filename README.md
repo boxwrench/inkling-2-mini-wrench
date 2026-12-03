@@ -7,6 +7,10 @@ Coder fine-tune and the harness-hub pi adapter.
 
 Not affiliated with or endorsed by Thinking Machines Lab, AMD or CCORE.
 
+**Results and demos:** https://boxwrench.github.io/inkling-2-mini-wrench/ (best output, plus the recent runs compared).
+
+**Licence:** code Apache-2.0 ([LICENSE](LICENSE)); docs, notes and results CC BY 4.0 ([LICENSE-docs](LICENSE-docs)); third-party notices in [NOTICE.md](NOTICE.md). No model weights are in this repository.
+
 This folder is a working setup for running a customised **Inkling 2 Mini** on a local **AMD Loom**
 server, optionally stacked with the **pi LoRA**, and for proving it works with a small bench. It is
 not a product: it is the scripts, Loom cards, one patch and the measured notes from one machine.
@@ -59,14 +63,14 @@ Every row is a single run on the one machine below unless it says otherwise; raw
 | --- | --- | --- |
 | Decode ceilings (bandwidth 603 GB/s) | 2K depth 1: ceiling 175 tok/s vs 117.1 measured; 32K: 151 vs 82.4; 120K: ~105 vs 54.2 | [ROOFLINE.md](ROOFLINE.md) |
 | Production matched speed (1,930 in / 256 out) | 110.1 tok/s, TTFT 0.414 s (E013); 109.36 tok/s, 0.412 s with 30 GiB (E017) | [Ledger](LOOM-LEDGER.md) |
-| Sampler patch under sampling | +12.6-15.7% sampled decode; greedy text and sampled streams identical (E026) | [T14-NOTES.md](T14-NOTES.md) |
-| Coder vs Paiton (w3, `low`) | Paiton 160.4 tok/s vs Coder 110.1; lighthouse 8/8 in 149 s vs 304 s; `bl_fix` fails 1/2 on both | [T16-NOTES.md](T16-NOTES.md) |
-| DSH vs pi (stacked Coder, `low`) | lighthouse 8/8 in 830 s (DSH) vs 147 s (pi); voxel 6/7 in 108 s vs 67 s | [T27-NOTES.md](T27-NOTES.md) |
-| pi 1.7.0 + merged adapter vs plain Coder, lighthouse at `high`, 32K output | adapter 8/8 in 12.9 min (66 steps, 50,093 out tok); plain Coder 8/8 in 45.0 min (cap hit, 151 steps) | [T28-NOTES.md](T28-NOTES.md) |
-| Same stack, voxel pagoda, `low` vs `high` | `low` 6/7 in 58 s; `high` 7/7 in 23.7 min (1,424 s), visibly richer scene | [T29-NOTES.md](T29-NOTES.md) |
-| Same stack, `low` vs `high` on the other arms | Blender pagoda generator `bl_t2`: 19/27 in 7.0 min vs 26/27 in 52.3 min. Blender dawn shot `bl_t3`: MP4 in 12.8 min vs no output at the 90 min cap (536 steps). Python movie: 6/6 in 2.2 min vs 6/6 in 16.5 min. CAD (`low` only): 18/24 on both OpenSCAD (3.5 min) and SolidCraft (12.8 min) | [T32](T32-NOTES.md) · [T33](T33-NOTES.md) · [T34](T34-NOTES.md) · [T35](T35-NOTES.md) |
-| Throughput inside real pi sessions | Pure decode on the merged-adapter card: 108.15 tok/s median, first token 0.416 s (1,930 in / 256 out; the plain Coder measured 108.8-110.1). Inside a long session (`bl_t2` at `high`, median 81,534-token prompt) the collector reports 63.7 tok/s, but that divides decode tokens by the server's total busy time, which includes prefill, so it is a blended rate, not decode speed | [T36 speed](benchmarks/results/loom-rt/T36/speed-merged-pi-card.json) · [T35-NOTES.md](T35-NOTES.md) |
-| Two-pass (low draft, then high revision) | built (`REVISE=1` in `run_pi.sh`), not run on real arms | [T29-NOTES.md](T29-NOTES.md) |
+| Sampler patch under sampling | +12.6-15.7% sampled decode; greedy text and sampled streams identical (E026) | [docs/notes/T14-NOTES.md](docs/notes/T14-NOTES.md) |
+| Coder vs Paiton (w3, `low`) | Paiton 160.4 tok/s vs Coder 110.1; lighthouse 8/8 in 149 s vs 304 s; `bl_fix` fails 1/2 on both | [docs/notes/T16-NOTES.md](docs/notes/T16-NOTES.md) |
+| DSH vs pi (stacked Coder, `low`) | lighthouse 8/8 in 830 s (DSH) vs 147 s (pi); voxel 6/7 in 108 s vs 67 s | [docs/notes/T27-NOTES.md](docs/notes/T27-NOTES.md) |
+| pi 1.7.0 + merged adapter vs plain Coder, lighthouse at `high`, 32K output | adapter 8/8 in 12.9 min (66 steps, 50,093 out tok); plain Coder 8/8 in 45.0 min (cap hit, 151 steps) | [docs/notes/T28-NOTES.md](docs/notes/T28-NOTES.md) |
+| Same stack, voxel pagoda, `low` vs `high` | `low` 6/7 in 58 s; `high` 7/7 in 23.7 min (1,424 s), visibly richer scene | [docs/notes/T29-NOTES.md](docs/notes/T29-NOTES.md) |
+| Same stack, `low` vs `high` on the other arms | Blender pagoda generator `bl_t2`: 19/27 in 7.0 min vs 26/27 in 52.3 min. Blender dawn shot `bl_t3`: MP4 in 12.8 min vs no output at the 90 min cap (536 steps). Python movie: 6/6 in 2.2 min vs 6/6 in 16.5 min. CAD (`low` only): 18/24 on both OpenSCAD (3.5 min) and SolidCraft (12.8 min) | [T32](docs/notes/T32-NOTES.md) · [T33](docs/notes/T33-NOTES.md) · [T34](docs/notes/T34-NOTES.md) · [T35](docs/notes/T35-NOTES.md) |
+| Throughput inside real pi sessions | Pure decode on the merged-adapter card: 108.15 tok/s median, first token 0.416 s (1,930 in / 256 out; the plain Coder measured 108.8-110.1). Inside a long session (`bl_t2` at `high`, median 81,534-token prompt) the collector reports 63.7 tok/s, but that divides decode tokens by the server's total busy time, which includes prefill, so it is a blended rate, not decode speed | [T36 speed](benchmarks/results/loom-rt/T36/speed-merged-pi-card.json) · [docs/notes/T35-NOTES.md](docs/notes/T35-NOTES.md) |
+| Two-pass (low draft, then high revision) | built (`REVISE=1` in `run_pi.sh`), not run on real arms | [docs/notes/T29-NOTES.md](docs/notes/T29-NOTES.md) |
 
 **What this is and is not.** A light exploratory process, not a formal benchmark: one run per
 arm, one machine, one flavour. The adapter was trained on the base model and stacked on the Coder.
@@ -107,7 +111,7 @@ identical at both depths:
 | 1 | Code | 98.73 | 111.14 | 1.126x |
 | 1 | Prose | 104.95 | 118.36 | 1.128x |
 
-[E026](LOOM-LEDGER.md) · [Notes](T14-NOTES.md)
+[E026](LOOM-LEDGER.md) · [Notes](docs/notes/T14-NOTES.md)
 
 For future changes, start with one matched speed comparison and one representative scene, and add checks
 only when they could change the choice of runtime or settings. [Benchmark workflow](RADIANCE-PLAN.md#benchmark-workflow)

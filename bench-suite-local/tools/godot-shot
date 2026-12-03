@@ -8,6 +8,7 @@ mkdir -p "$(dirname "$png")"; png="$(cd "$(dirname "$png")" && pwd)/$(basename "
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 "$here/godot" --path "$proj" --write-movie "$avi" --fixed-fps 10 --quit-after "$frames" --resolution 854x480 > "${png%.png}.log" 2>&1
 grep -A12 "godot guard: SCRIPT ERRORS" "${png%.png}.log" >&2
+grep -h "godot guard: NO MAIN SCENE" "${png%.png}.log" >&2
 [ -s "$avi" ] || { echo "godot-shot: no movie written; see ${png%.png}.log" >&2; tail -5 "${png%.png}.log" >&2; exit 1; }
 n=$(( frames )); sel="eq(n\,$((n/4)))+eq(n\,$((n/2)))+eq(n\,$((3*n/4)))+eq(n\,$((n-1)))"
 ffmpeg -y -loglevel error -i "$avi" -vf "select='$sel',scale=640:-1,tile=2x2" -frames:v 1 "$png" && rm -f "$avi" && echo "godot-shot: wrote $png (2x2 sheet: 25/50/75/100% of ${secs}s); log ${png%.png}.log"

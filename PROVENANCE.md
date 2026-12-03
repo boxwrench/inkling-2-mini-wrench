@@ -76,6 +76,6 @@ pair and a verified round-trip.
   hrx-loom 0.2.0. The RDNA4 attention port and the sampler patch are gfx12-specific; on another
   GPU the upstream package's own kernels are the starting point.
 - The adapter was trained on `thinkingmachines/Inkling-2-Mini`, **not** on the 3D Coder flavour.
-  The merge is shape-exact (96/96 tensors, `T13-NOTES.md`) but its usefulness on a fine-tune is
+  The merge is shape-exact (96/96 tensors, `docs/notes/T13-NOTES.md`) but its usefulness on a fine-tune is
   an empirical question.
 - Licences marked **not stated locally** must be checked by the user before redistribution.

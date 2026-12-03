@@ -2,7 +2,7 @@
 
 **Addendum 2026-12-02 (owner decision):** a local `git init` has been done and `.gitignore`
 written, with no commit and no remote. The "do not `git init` in this working folder as-is" line
-below is superseded; the tracked set and its size are reported in `T31-NOTES.md`.
+below is superseded; the tracked set and its size are reported in `docs/notes/T31-NOTES.md`.
 
 **Proposal only.** No deletions, no moves. Sizes are `du -sh` from 2026-12-02;
 the project total is **103 GB**, of which about **101 GB is model weights**.

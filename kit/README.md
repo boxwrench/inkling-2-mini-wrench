@@ -137,7 +137,7 @@ those weights before the existing quantise/cast:
 ```
 
 Check the 96-tensor mapping and the `||delta|| / ||W||` ratios against
-[`T13-NOTES.md`](../T13-NOTES.md): all 96 pairs must map 1:1 with exact shapes, and the mean
+[`docs/notes/T13-NOTES.md`](../docs/notes/T13-NOTES.md): all 96 pairs must map 1:1 with exact shapes, and the mean
 ratio should be about 0.0015 (near or above 1 means something is wrong). **The adapter was
 trained on `thinkingmachines/Inkling-2-Mini`, not on a fine-tune.** The merge is shape-exact on
 a fine-tune, but whether it helps is an empirical question you must measure.

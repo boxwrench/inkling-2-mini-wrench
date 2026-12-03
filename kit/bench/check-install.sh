@@ -21,7 +21,7 @@
 #                              (paste that row into kit/TARGETS.md)
 # Reference printed by this script: 109 tok/s and 0.414 s TTFT on the R9700 production build
 # (2K shape, E013); lighthouse 147 s / 34 steps / 14,033 output tokens / 8-8 for pi + stacked
-# Coder (T27-NOTES.md). Those are one machine's numbers, not a promise for yours.
+# Coder (docs/notes/T27-NOTES.md). Those are one machine's numbers, not a promise for yours.
 set -u
 ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd); cd "$ROOT"
 BASE=${INKLING_URL:-http://127.0.0.1:8094}
@@ -140,7 +140,7 @@ if (( FULL )); then
   echo "-- collector"
   python3 bench-suite-local/collect.py "$OUT" 2>/dev/null || true
   ref "T27 lighthouse (pi + stacked Coder, low): 147 s, 34 steps, 14,033 output tokens, 8/8"
-  ref "T28/T29 numbers: not available when this kit was packaged; fill in from T28-NOTES.md / T29-NOTES.md"
+  ref "T28/T29 numbers: not available when this kit was packaged; fill in from docs/notes/T28-NOTES.md / docs/notes/T29-NOTES.md"
 fi
 
 # copy-paste row for kit/TARGETS.md

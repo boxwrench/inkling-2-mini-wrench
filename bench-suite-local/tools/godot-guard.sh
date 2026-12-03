@@ -45,4 +45,9 @@ if [ -n "$errs" ]; then
   echo "=== godot guard: SCRIPT ERRORS FOUND ($(printf '%s\n' "$errs" | wc -l)+). The game is probably drawing nothing. Fix these first (check class names in toolkit/godot4_notes.md): ===" >&2
   printf '%s\n' "$errs" >&2; echo "===" >&2
 fi
+# T39e: empty/missing run/main_scene means nothing can run (T40 ended with run/main_scene=""); warn last too.
+msc=$(sed -n 's/^run\/main_scene[[:space:]]*=[[:space:]]*//p' "$proj/project.godot" | head -1 | tr -d '"' | tr -d "'")
+if [ -z "$msc" ] || [ ! -f "$proj/${msc#res://}" ]; then
+  echo "godot guard: NO MAIN SCENE (run/main_scene is empty or missing); the game will not run" >&2
+fi
 rm -f "$log"; exit $rc

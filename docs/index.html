@@ -1,0 +1,243 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Inkling 2 Mini Wrench</title>
+<meta name="description" content="What a local 3D-coding model makes on one AMD GPU, and what we learned tuning the harness around it.">
+<style>
+/* Layout: one header, two tabs. Tab 1 is a gallery of the best output; tab 2 is the lab notebook with comparisons. */
+:root{
+  --bg:#f4f6f8; --panel:#ffffff; --ink:#15202b; --muted:#5a6876; --line:#d9e0e7;
+  --accent:#0b6e75; --accent-ink:#ffffff; --warn:#a4560a; --good:#1c7a3c; --bad:#b3261e;
+  --media:#0c1117;
+  --font-body:"Inter",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  --font-head:"Space Grotesk","Inter",system-ui,sans-serif;
+  --font-mono:ui-monospace,"JetBrains Mono",SFMono-Regular,Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#0e141a; --panel:#151d26; --ink:#e6edf3; --muted:#93a3b3; --line:#27333f;
+  --accent:#4cc3c9; --accent-ink:#06191b; --warn:#e0a45a; --good:#5fcb82; --bad:#ff8a80; --media:#05080b; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0e141a; --panel:#151d26; --ink:#e6edf3; --muted:#93a3b3; --line:#27333f;
+  --accent:#4cc3c9; --accent-ink:#06191b; --warn:#e0a45a; --good:#5fcb82; --bad:#ff8a80; --media:#05080b; color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 var(--font-body)}
+.wrap{max-width:1120px;margin:0 auto;padding-block:0 4rem;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+header{padding-block:2.2rem 1.2rem}
+h1{font:600 clamp(1.7rem,4vw,2.5rem)/1.15 var(--font-head);margin:0 0 .5rem;text-wrap:balance;letter-spacing:-.01em}
+h2{font:600 1.4rem/1.25 var(--font-head);margin:2.4rem 0 .6rem;text-wrap:balance}
+h3{font:600 1.05rem/1.3 var(--font-head);margin:0 0 .25rem}
+p{margin:.4rem 0 .8rem;max-width:68ch}
+.lede{font-size:1.08rem;color:var(--muted);max-width:70ch}
+a{color:var(--accent)}
+nav.tabs{display:flex;gap:.25rem;border-bottom:1px solid var(--line);position:sticky;top:env(safe-area-inset-top,0px);background:var(--bg);z-index:5;padding-top:.25rem}
+nav.tabs button{font:600 .95rem var(--font-head);border:0;background:none;color:var(--muted);padding:.8rem 1rem;cursor:pointer;border-bottom:3px solid transparent;margin-bottom:-1px}
+nav.tabs button[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--accent)}
+nav.tabs button:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.panel[hidden]{display:none}
+.grid{display:grid;gap:1.2rem;grid-template-columns:repeat(auto-fill,minmax(min(100%,330px),1fr));margin-top:1rem}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:flex;flex-direction:column;min-width:0}
+.card .media{background:var(--media);aspect-ratio:16/10;display:block;width:100%;object-fit:contain}
+.card .body{padding:.9rem 1rem 1.1rem;display:flex;flex-direction:column;gap:.35rem;min-width:0}
+.card.wide{grid-column:1/-1}
+.card.wide .media{aspect-ratio:16/8}
+.facts{font:.82rem/1.45 var(--font-mono);color:var(--muted);margin:.2rem 0 0}
+.prompt{font-size:.9rem;color:var(--muted);border-left:3px solid var(--line);padding-left:.7rem;margin:.2rem 0}
+.tag{display:inline-block;font:600 .7rem var(--font-head);letter-spacing:.06em;text-transform:uppercase;border:1px solid var(--line);border-radius:99px;padding:.1rem .55rem;color:var(--muted);margin-right:.3rem}
+.tag.pass{color:var(--good);border-color:var(--good)} .tag.cap{color:var(--warn);border-color:var(--warn)} .tag.fail{color:var(--bad);border-color:var(--bad)}
+.btn{display:inline-block;margin-top:.3rem;background:var(--accent);color:var(--accent-ink);text-decoration:none;font:600 .85rem var(--font-head);padding:.45rem .8rem;border-radius:6px;align-self:flex-start}
+.tablewrap{overflow-x:auto;border:1px solid var(--line);border-radius:10px;background:var(--panel)}
+table{border-collapse:collapse;width:100%;font-size:.9rem;min-width:620px}
+th,td{padding:.55rem .8rem;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{font:600 .75rem var(--font-head);text-transform:uppercase;letter-spacing:.06em;color:var(--muted);background:color-mix(in srgb,var(--panel) 85%,var(--line))}
+tr:last-child td{border-bottom:0}
+td.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+.pair{display:grid;gap:1rem;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));margin:1rem 0}
+.pair figure{margin:0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;min-width:0}
+.pair img{display:block;width:100%;height:auto;background:var(--media)}
+.pair figcaption{padding:.55rem .8rem;font-size:.85rem;color:var(--muted)}
+.note{background:var(--panel);border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:8px;padding:.8rem 1rem;margin:1rem 0;max-width:80ch}
+.note.warn{border-left-color:var(--warn)}
+footer{margin-top:3rem;padding-top:1.2rem;border-top:1px solid var(--line);color:var(--muted);font-size:.88rem}
+code{font-family:var(--font-mono);font-size:.88em;background:color-mix(in srgb,var(--panel) 70%,var(--line));padding:.05rem .3rem;border-radius:4px}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <h1>What a local 3D-coding model can make</h1>
+  <p class="lede">Inkling 2 Mini 3D Coder, running on one AMD Radeon AI PRO R9700 through the Loom runtime and driven by the pi coding agent. Each result below is one unattended run from a plain-language brief, at 32K output and (unless noted) <em>low</em> reasoning effort. Tab 1 is the best of it. Tab 2 is the lab notebook: what we changed this week, and what each change did.</p>
+</header>
+
+<nav class="tabs" role="tablist" aria-label="Sections">
+  <button role="tab" id="t-best" aria-controls="best" aria-selected="true">Best output</button>
+  <button role="tab" id="t-recent" aria-controls="recent" aria-selected="false">Recent runs &amp; comparisons</button>
+</nav>
+
+<!-- ======================= TAB 1 ======================= -->
+<section class="panel" id="best" role="tabpanel" aria-labelledby="t-best">
+  <h2>Best of the runs</h2>
+  <p>The model got a short brief, a shell and a time cap, and worked alone. Nobody edited these files. Videos are re-encoded for the web (audio removed); the lighthouses open as live, orbitable pages.</p>
+  <div class="grid">
+
+    <article class="card wide">
+      <video class="media" controls preload="metadata" poster="assets/voxel-pagoda.jpg" playsinline><source src="assets/voxel-pagoda.mp4" type="video/mp4"></video>
+      <div class="body">
+        <h3>Voxel pagoda</h3>
+        <div><span class="tag pass">checker 7/7</span><span class="tag">high effort</span><span class="tag">uses vision</span></div>
+        <p class="prompt">Brief, verbatim: “create a 3d voxel pagoda, you can call vision to observe and adjust. make the best possible scen you can that is striking and beautiful in 3d”</p>
+        <p>A Three.js scene the model built, rendered, looked at and corrected on its own. It finished before its time cap.</p>
+        <p class="facts">3,217 s wall · 81 tool calls · Three.js r160 · run T36g0</p>
+      </div>
+    </article>
+
+    <article class="card">
+      <img class="media" src="assets/lh-high.jpg" alt="A striped lighthouse on a rocky island at sunset with a sweeping beam and a glowing sun path on the water" loading="lazy">
+      <div class="body">
+        <h3>Lighthouse at sunset (high)</h3>
+        <div><span class="tag pass">checker 8/8</span><span class="tag">high effort</span></div>
+        <p class="prompt">Brief (abridged): a single self-contained Three.js page with a lighthouse on a rocky island, an animated ocean, a sweeping beam, sunset into night with stars, a slow orbit plus drag and zoom.</p>
+        <p class="facts">776 s wall · single HTML file · run T28</p>
+        <a class="btn" href="assets/lh-high/index.html">Open it live</a>
+      </div>
+    </article>
+
+    <article class="card">
+      <img class="media" src="assets/lh-low.jpg" alt="A red and white lighthouse on a dark rock in a calm turquoise sea" loading="lazy">
+      <div class="body">
+        <h3>Lighthouse, calm day (low)</h3>
+        <div><span class="tag pass">checker 8/8 on recheck</span><span class="tag">low effort</span></div>
+        <p class="prompt">Same brief as the other lighthouse.</p>
+        <p class="facts">767 s wall · 58 tool calls · run T36. The automatic check first failed because the model left 3 HTML files; it passes once pointed at the right one.</p>
+        <a class="btn" href="assets/lh-low/index.html">Open it live</a>
+      </div>
+    </article>
+
+    <article class="card">
+      <video class="media" controls preload="metadata" poster="assets/python-movie.jpg" playsinline><source src="assets/python-movie.mp4" type="video/mp4"></video>
+      <div class="body">
+        <h3>A 60-second pagoda film in Python</h3>
+        <div><span class="tag pass">checker 6/6</span><span class="tag">high effort</span></div>
+        <p class="prompt">Brief (abridged): a short film about a pagoda as a Python-generated 2D animation with generated sound and a real progression. No image or video generators allowed.</p>
+        <p>Frames, sky, birds, petals and a generated soundtrack, rendered to 1280×720 H.264. The soundtrack is cut from the clip here.</p>
+        <p class="facts">988 s wall · run T34</p>
+      </div>
+    </article>
+
+    <article class="card">
+      <video class="media" controls preload="metadata" poster="assets/blender-dawn.jpg" playsinline><source src="assets/blender-dawn.mp4" type="video/mp4"></video>
+      <div class="body">
+        <h3>Blender dawn shot</h3>
+        <div><span class="tag">delivered</span><span class="tag">low effort</span><span class="tag">uses vision</span></div>
+        <p class="prompt">Brief (abridged): a 10-second cinematic Blender shot of a pagoda at dawn, scripted and rendered headless, with mist, water that reflects and something alive in the frame.</p>
+        <p class="facts">3,344 s wall · 130 tool calls · 240 frames · no automatic score exists for this brief, judged by eye · run T36</p>
+      </div>
+    </article>
+
+    <article class="card">
+      <img class="media" src="assets/godot-pagoda.jpg" alt="A blocky red character on a dirt path leading to a five-tier voxel pagoda with cyan roofs, trees and a pond" loading="lazy">
+      <div class="body">
+        <h3>A Godot game you can climb</h3>
+        <div><span class="tag pass">checker 7/7</span><span class="tag cap">hit the 2 h cap</span><span class="tag">low effort</span></div>
+        <p class="prompt">Brief (abridged): an explorable 3D voxel pagoda in Godot 4 with a walker, five or more tiers, a day-night cycle, and a test hook that fires when the top is reached.</p>
+        <p>The player, stairs and the goal signal at the top pass the checker. It ran with a starter kit and the fixed Godot tools (see tab 2). Still frame shown.</p>
+        <p class="facts">7,200 s (cap) · 0 script errors · run T38</p>
+      </div>
+    </article>
+
+    <article class="card">
+      <img class="media" src="assets/blender-night.jpg" alt="A five-tier pagoda with red railings and lanterns against a sunset sky, pink petals in the air" loading="lazy">
+      <div class="body">
+        <h3>Blender night look-dev</h3>
+        <div><span class="tag cap">hit the 90 min cap</span><span class="tag">low effort</span></div>
+        <p class="prompt">The dawn-shot brief again, run with a starter kit.</p>
+        <p>A strong still, but the run ran out of time before the 10-second video was rendered. This is what the model was happy with, not a finished delivery. Tab 2 covers why.</p>
+        <p class="facts">5,400 s (cap) · run T38</p>
+      </div>
+    </article>
+
+  </div>
+
+  <div class="note warn"><strong>Read this as potential, not a score.</strong> One run per brief, mostly at low reasoning effort, on one machine. Every number on this page is a single run. Where a result only passes after a recheck, or hit its time cap, the card says so.</div>
+</section>
+
+<!-- ======================= TAB 2 ======================= -->
+<section class="panel" id="recent" role="tabpanel" aria-labelledby="t-recent" hidden>
+  <h2>1 · The harness mattered more than the model</h2>
+  <p>The first Godot runs (T37, 2 December) hit the 2-hour cap with a game that drew nothing. The cause was the setup around the model, not its coding. A Godot game never exits on its own, a broken script just draws nothing, the usual <code>| tail</code> hid the errors, and the screenshots were of Godot's project manager. After we fixed those (a wrapper that always quits, lists script errors last, and a <code>godot-shot</code> tool that shows the game), the same model produced a game that passes 7/7.</p>
+  <div class="pair">
+    <figure><img src="assets/godot-t37-blind.jpg" alt="Mostly empty sky with a controls hint" loading="lazy"><figcaption>T37, no vision, original setup: sky and a controls hint. A runtime error in the main script.</figcaption></figure>
+    <figure><img src="assets/godot-t37-vision.jpg" alt="Flat grey frame" loading="lazy"><figcaption>T37, vision, original setup: grey. The main script failed to parse and the model never saw the error.</figcaption></figure>
+    <figure><img src="assets/godot-pagoda.jpg" alt="Working Godot pagoda scene" loading="lazy"><figcaption>T38, fixed tools plus a starter kit: a game that runs and passes its checker.</figcaption></figure>
+  </div>
+  <div class="tablewrap"><table>
+    <thead><tr><th>Run</th><th>Setup</th><th>Result</th><th>Wall</th><th>Note</th></tr></thead>
+    <tbody>
+      <tr><td>T37 no vision</td><td>original</td><td>6/7</td><td class="num">120 min (cap)</td><td>91 min of it inside Godot calls (78 calls)</td></tr>
+      <tr><td>T37 vision</td><td>original</td><td>3/5</td><td class="num">114 min (cap)</td><td>101 min in tool calls; model-side time about 13 min</td></tr>
+      <tr><td>T38 Godot</td><td>fixed tools + kit</td><td>7/7, 0 script errors</td><td class="num">120 min (cap)</td><td>used <code>godot-shot</code> 7 times</td></tr>
+      <tr><td>T40 Godot</td><td>fixed tools, no kit</td><td>not finished</td><td class="num">120 min (cap)</td><td>project had no main scene, so the game could not run; the "1/1" in its log is not a pass</td></tr>
+    </tbody></table></div>
+  <div class="note"><strong>What this does and doesn't show.</strong> The kit also supplied assets and a project template, so "kit versus no kit" is mixed up with "a head start". The fixed-tools-only run (T40) did not finish, so the tools alone did not guarantee a result. Runtime was never the limit: in T37 the model itself spent roughly 13 to 28 minutes of a 2-hour run, and the rest was waiting on tools.</div>
+
+  <h2>2 · Every long run ended at its cap</h2>
+  <p>All four runs above, and the Blender shot in tab 1, stopped because the clock ran out, not because the model declared itself done. The Blender kit run was still doing test renders at 90 minutes and never rendered the 240 frames. The model has no clock, and the harness cut it off without warning. So we are trying a <em>budget clock</em>: a short status block appended to each model call (percent of time used, phase) plus a stopping policy. The ratios are settings, not hard caps.</p>
+
+  <h3>First try: it stopped too early</h3>
+  <p>Same lighthouse brief and settings as the earlier runs. With the clock and a "the budget is a ceiling, not a target" policy, the model finished in 104 s, about 8% of its budget. It could not see its own screenshots (headless Chrome came back black), so it delivered after a syntax check.</p>
+  <div class="pair">
+    <figure><img src="assets/lh-t41.jpg" alt="Top-down view of a lighthouse and dark rocks at night" loading="lazy"><figcaption>Budget clock v1: 104 s, checker 7/8. Top-down view, no real ocean, dark rocks.</figcaption></figure>
+    <figure><img src="assets/lh-low.jpg" alt="Calm-day lighthouse" loading="lazy"><figcaption>No clock, low effort: 767 s, 8/8 on recheck.</figcaption></figure>
+    <figure><img src="assets/lh-high.jpg" alt="Sunset lighthouse" loading="lazy"><figcaption>No clock, high effort: 776 s, 8/8.</figcaption></figure>
+  </div>
+  <div class="note warn">Lesson: telling the model it may stop early works too well when it cannot check its own output. We fixed the screenshot tool first (<code>chrome-shot</code>), then ran a small sweep of what to budget.</div>
+
+  <h3>The sweep</h3>
+  <p>Four runs of the same lighthouse brief, low effort, 1,200 s cap, <code>chrome-shot</code> available to all. One change per arm.</p>
+  <div class="tablewrap"><table id="sweep">
+    <thead><tr><th>Arm</th><th>What the model is told</th><th>Wall</th><th>Checker</th><th>Looked at its output?</th></tr></thead>
+    <tbody>
+      <tr><td>S0</td><td>Nothing (no clock)</td><td class="num" data-s="S0w">pending</td><td data-s="S0c">pending</td><td data-s="S0l">pending</td></tr>
+      <tr><td>S1</td><td>Status only: percent used and phase</td><td class="num" data-s="S1w">pending</td><td data-s="S1c">pending</td><td data-s="S1l">pending</td></tr>
+      <tr><td>S2</td><td>Floor: no early finish before about 40% unless it has looked at the output</td><td class="num" data-s="S2w">pending</td><td data-s="S2c">pending</td><td data-s="S2l">pending</td></tr>
+      <tr><td>S3</td><td>Verify phase (25/55/90): look at the output at least twice before refining</td><td class="num" data-s="S3w">pending</td><td data-s="S3c">pending</td><td data-s="S3l">pending</td></tr>
+    </tbody></table></div>
+
+  <h2>Method and limits</h2>
+  <ul>
+    <li><strong>One run per cell.</strong> Differences of a few minutes or one check are within run-to-run noise.</li>
+    <li><strong>Rig:</strong> one AMD Radeon AI PRO R9700 (20 GB), Loom 0.2.0, about 108 tokens/s decode, 128K context, pi 1.7.0 with a merged LoRA adapter.</li>
+    <li><strong>Grading:</strong> automatic checkers where they exist (Godot, lighthouse, movie). Blender shots have none and are judged by eye.</li>
+    <li><strong>Images in the request:</strong> a request with an image gets no prefix-cache reuse on this runtime, which inflates the wall time of vision runs; the harness shows each image only once for that reason.</li>
+  </ul>
+
+  <h2>Everything is in the repo</h2>
+  <p>The scripts, run notes, ledger and harness tools are in <a href="https://github.com/boxwrench/inkling-2-mini-wrench">boxwrench/inkling-2-mini-wrench</a>. Start with <code>README.md</code>, then <code>LOOM-LEDGER.md</code> and <code>T37-T40-NOTES.md</code>. Model weights, the pi adapter and the drafter are <em>not</em> in the repo; get them from their own authors.</p>
+</section>
+
+<footer>
+  <p>Code is Apache-2.0, text, notes and results are CC BY 4.0 (see <code>LICENSE</code> and <code>LICENSE-docs</code>). Unofficial work. Based on Inkling 2 Mini by Thinking Machines Lab, the CCORE Inkling 2 Mini 3D Coder fine-tune and the harness-hub pi adapter. Not affiliated with or endorsed by Thinking Machines Lab, AMD or CCORE. Model outputs shown here are subject to the base model's acceptable-use policy.</p>
+</footer>
+</div>
+
+<script>
+(function(){
+  var tabs=[["best","t-best"],["recent","t-recent"]];
+  function show(id){
+    tabs.forEach(function(t){
+      var p=document.getElementById(t[0]),b=document.getElementById(t[1]),on=t[0]===id;
+      p.hidden=!on;b.setAttribute("aria-selected",on?"true":"false");b.tabIndex=on?0:-1;
+    });
+    document.querySelectorAll("video").forEach(function(v){v.pause()});
+  }
+  tabs.forEach(function(t){document.getElementById(t[1]).addEventListener("click",function(){
+    show(t[0]);try{history.replaceState(null,"","#"+t[0])}catch(e){location.hash=t[0]}})});
+  function fromHash(){var h=location.hash.slice(1);show(h==="recent"?"recent":"best")}
+  window.addEventListener("hashchange",fromHash);fromHash();
+})();
+</script>
+<noscript><style>.panel[hidden]{display:block}</style></noscript>
+</body>
+</html>

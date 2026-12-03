@@ -1,0 +1,521 @@
+#!/usr/bin/env python3
+"""chrome-shot <file.html> <out.png> [seconds=5] [WxH=1280x800]
+
+Serve the HTML file's folder over a local HTTP server (random free port),
+load the page in headless Chrome with exactly the GL flags the lighthouse
+checker uses (see bench-suite-local/lighthouse/check_lighthouse.py
+launch_chrome), wait N seconds, capture one PNG, print the page's console
+errors/warnings, and fail with a clear message when the PNG is almost
+uniformly black (mean luma < 5 or brightest downscaled pixel < 8, on the
+same 32x32 downscale the checker uses). Standard library only.
+
+Examples:
+  chrome-shot index.html shot.png
+  chrome-shot index.html shot.png 8 854x480
+"""
+import base64
+import json
+import mimetypes
+import os
+import shutil
+import socket
+import struct
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+import urllib.parse
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+NAV_TIMEOUT_MS = 30_000
+CDP_TIMEOUT_MS = 60_000
+CHROME_START_TIMEOUT_MS = 30_000
+
+
+class WebSocket:
+    """Minimal RFC 6455 client for the Chrome DevTools endpoint."""
+
+    def __init__(self, url, timeout=30):
+        rest = url.split("://", 1)[1]
+        hostport, path = rest.split("/", 1)
+        host, port = hostport.rsplit(":", 1)
+        self.sock = socket.create_connection((host, int(port)), timeout=timeout)
+        self.sock.settimeout(timeout)
+        key = base64.b64encode(os.urandom(16)).decode()
+        request = (
+            f"GET /{path} HTTP/1.1\r\nHost: {hostport}\r\nUpgrade: websocket\r\n"
+            f"Connection: Upgrade\r\nSec-WebSocket-Key: {key}\r\nSec-WebSocket-Version: 13\r\n\r\n"
+        )
+        self.sock.sendall(request.encode())
+        buf = b""
+        while b"\r\n\r\n" not in buf:
+            chunk = self.sock.recv(4096)
+            if not chunk:
+                raise ConnectionError("closed during WebSocket handshake")
+            buf += chunk
+        header, rest = buf.split(b"\r\n\r\n", 1)
+        status = header.split(b"\r\n", 1)[0].decode("latin-1")
+        if "101" not in status:
+            raise ConnectionError(f"WebSocket handshake failed: {status}")
+        self.buf = rest
+
+    def _recv_exact(self, n):
+        while len(self.buf) < n:
+            chunk = self.sock.recv(65536)
+            if not chunk:
+                raise ConnectionError("WebSocket closed")
+            self.buf += chunk
+        out, self.buf = self.buf[:n], self.buf[n:]
+        return out
+
+    def recv_frame(self):
+        header = self._recv_exact(2)
+        b1, b2 = header[0], header[1]
+        fin = bool(b1 & 0x80)
+        opcode = b1 & 0x0F
+        masked = bool(b2 & 0x80)
+        length = b2 & 0x7F
+        if length == 126:
+            length = struct.unpack(">H", self._recv_exact(2))[0]
+        elif length == 127:
+            length = struct.unpack(">Q", self._recv_exact(8))[0]
+        mask = self._recv_exact(4) if masked else None
+        payload = self._recv_exact(length)
+        if mask:
+            payload = bytes(byte ^ mask[i % 4] for i, byte in enumerate(payload))
+        return fin, opcode, payload
+
+    def send_frame(self, opcode, payload):
+        header = bytes([0x80 | opcode])
+        n = len(payload)
+        if n < 126:
+            header += bytes([0x80 | n])
+        elif n < 65536:
+            header += bytes([0x80 | 126]) + struct.pack(">H", n)
+        else:
+            header += bytes([0x80 | 127]) + struct.pack(">Q", n)
+        mask = os.urandom(4)
+        masked = bytes(byte ^ mask[i % 4] for i, byte in enumerate(payload))
+        self.sock.sendall(header + mask + masked)
+
+    def close(self):
+        try:
+            self.sock.close()
+        except OSError:
+            pass
+
+
+class CDP:
+    """Chrome DevTools protocol client with a background reader thread."""
+
+    def __init__(self, url):
+        self.ws = WebSocket(url)
+        self.next_id = 1
+        self.responses = {}
+        self.lock = threading.Condition()
+        self.listeners = {}
+        self.closed = False
+        self.thread = threading.Thread(target=self._read_loop, daemon=True)
+        self.thread.start()
+
+    def _read_loop(self):
+        while not self.closed:
+            try:
+                fin, opcode, payload = self.ws.recv_frame()
+            except TimeoutError:
+                continue
+            except Exception:
+                self._close()
+                return
+            if opcode == 0x1:
+                message = json.loads(payload.decode("utf-8"))
+                if "id" in message:
+                    with self.lock:
+                        self.responses[message["id"]] = message
+                        self.lock.notify_all()
+                elif "method" in message:
+                    for handler in list(self.listeners.get(message["method"], [])):
+                        try:
+                            handler(message.get("params") or {})
+                        except Exception:
+                            pass
+            elif opcode == 0x8:
+                self._close()
+                return
+            elif opcode == 0x9:
+                try:
+                    self.ws.send_frame(0xA, payload)
+                except Exception:
+                    self._close()
+                    return
+
+    def _close(self):
+        with self.lock:
+            self.closed = True
+            self.lock.notify_all()
+
+    def on(self, method, handler):
+        self.listeners.setdefault(method, []).append(handler)
+
+    def send(self, method, params=None, session_id=None, timeout=CDP_TIMEOUT_MS):
+        with self.lock:
+            if self.closed:
+                raise ConnectionError("CDP closed")
+            message_id = self.next_id
+            self.next_id += 1
+        message = {"id": message_id, "method": method, "params": params or {}}
+        if session_id:
+            message["sessionId"] = session_id
+        self.ws.send_frame(0x1, json.dumps(message).encode())
+        deadline = time.time() + timeout / 1000.0
+        with self.lock:
+            while message_id not in self.responses:
+                remaining = deadline - time.time()
+                if remaining <= 0 or self.closed:
+                    raise TimeoutError(f"{method} timed out after {timeout}ms")
+                self.lock.wait(remaining)
+            message = self.responses.pop(message_id)
+        if "error" in message:
+            error = message["error"]
+            raise RuntimeError(f"{method}: {error.get('message')} {error.get('data', '')}".strip())
+        return message.get("result", {})
+
+    def close(self):
+        self._close()
+        self.ws.close()
+
+
+def find_chrome():
+    candidates = []
+    for env in ("CHROME_PATH", "CHROME_BIN", "GOOGLE_CHROME_BIN"):
+        if os.environ.get(env):
+            candidates.append(os.environ[env])
+    candidates += [
+        "/usr/bin/google-chrome",
+        "/usr/bin/google-chrome-stable",
+        "/usr/bin/chromium",
+        "/usr/bin/chromium-browser",
+    ]
+    for candidate in candidates:
+        if candidate and os.path.isfile(candidate) and os.access(candidate, os.X_OK):
+            return candidate
+    raise RuntimeError("Google Chrome not found; set CHROME_PATH")
+
+
+def launch_chrome(executable, profile_dir, width, height):
+    # Same flags as check_lighthouse.py launch_chrome (kept in sync by hand;
+    # window size takes the tool's WxH argument instead of the checker's VIEWPORT).
+    args = [
+        executable,
+        "--headless=new",
+        "--no-sandbox",
+        "--disable-dev-shm-usage",
+        "--disable-gpu-sandbox",
+        "--no-first-run",
+        "--no-default-browser-check",
+        "--disable-extensions",
+        "--disable-background-networking",
+        "--disable-background-timer-throttling",
+        "--disable-backgrounding-occluded-windows",
+        "--disable-renderer-backgrounding",
+        "--disable-sync",
+        "--disable-default-apps",
+        "--disable-component-update",
+        "--disable-client-side-phishing-detection",
+        "--disable-breakpad",
+        "--metrics-recording-only",
+        "--mute-audio",
+        "--hide-scrollbars",
+        f"--window-size={width},{height}",
+        "--use-gl=angle",
+        "--use-angle=swiftshader",
+        "--enable-unsafe-swiftshader",
+        "--ignore-gpu-blocklist",
+        "--remote-allow-origins=*",
+        f"--user-data-dir={profile_dir}",
+        "--remote-debugging-port=0",
+        "about:blank",
+    ]
+    child = subprocess.Popen(args, stdout=subprocess.PIPE, stderr=subprocess.PIPE, start_new_session=True)
+    deadline = time.time() + CHROME_START_TIMEOUT_MS / 1000.0
+    stderr = b""
+    while time.time() < deadline:
+        line = child.stderr.readline()
+        if not line:
+            if child.poll() is not None:
+                break
+            time.sleep(0.05)
+            continue
+        stderr += line
+        text = line.decode("utf-8", "replace")
+        if "DevTools listening on " in text:
+            url = text.split("DevTools listening on ", 1)[1].strip()
+            return child, url
+    try:
+        os.killpg(os.getpgid(child.pid), 15)
+    except OSError:
+        pass
+    raise RuntimeError("Chrome did not print a DevTools URL:\n" + stderr.decode("utf-8", "replace")[-2000:])
+
+
+def kill_chrome(child):
+    if not child:
+        return
+    try:
+        os.killpg(os.getpgid(child.pid), 15)
+    except OSError:
+        try:
+            child.terminate()
+        except OSError:
+            pass
+    try:
+        child.wait(timeout=5)
+    except subprocess.TimeoutExpired:
+        try:
+            os.killpg(os.getpgid(child.pid), 9)
+        except OSError:
+            pass
+
+
+class Handler(BaseHTTPRequestHandler):
+    def log_message(self, *args):
+        pass
+
+    def do_GET(self):
+        path = urllib.parse.urlparse(self.path).path
+        if path.endswith("/"):
+            path += "index.html"
+        file_path = (self.root / path.lstrip("/")).resolve()
+        if file_path != self.root and self.root not in file_path.parents:
+            self.send_error(403)
+            return
+        if not file_path.is_file():
+            self.send_error(404)
+            return
+        data = file_path.read_bytes()
+        self.send_response(200)
+        self.send_header("Content-Type", mimetypes.guess_type(str(file_path))[0] or "application/octet-stream")
+        self.send_header("Content-Length", str(len(data)))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(data)
+
+
+def start_server(root):
+    handler = type("BoundHandler", (Handler,), {"root": Path(root).resolve()})
+    server = ThreadingHTTPServer(("127.0.0.1", 0), handler)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    return server
+
+
+def is_black_frame(luma, peak):
+    """Almost-uniformly black on the 32x32 downscale (same ruler as the checker)."""
+    return luma < 5 or peak < 8
+
+
+def analysis_expression(data_url):
+    return f"""
+(async () => {{
+  const src = {json.dumps(data_url)};
+  const img = new Image();
+  await new Promise((resolve, reject) => {{
+    img.onload = resolve;
+    img.onerror = () => reject(new Error('failed to decode screenshot'));
+    img.src = src;
+  }});
+  const W = 32, H = 32;
+  const canvas = document.createElement('canvas');
+  canvas.width = W; canvas.height = H;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return {{ error: '2d context unavailable' }};
+  ctx.drawImage(img, 0, 0, W, H);
+  const d = ctx.getImageData(0, 0, W, H).data;
+  const cells = [];
+  let luma = 0, topLuma = 0;
+  const topRows = Math.max(1, Math.floor(H * 0.25));
+  for (let y = 0; y < H; y++) {{
+    for (let x = 0; x < W; x++) {{
+      const i = (y * W + x) * 4;
+      const r = d[i], g = d[i + 1], b = d[i + 2];
+      cells.push(r, g, b);
+      const l = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+      luma += l;
+      if (y < topRows) topLuma += l;
+    }}
+  }}
+  const n = W * H;
+  return {{
+    width: img.naturalWidth, height: img.naturalHeight, cells,
+    luma: luma / n, topLuma: topLuma / (topRows * W),
+  }};
+}})()
+"""
+
+
+def evaluate(cdp, session_id, expression, await_promise=False, timeout=CDP_TIMEOUT_MS):
+    result = cdp.send(
+        "Runtime.evaluate",
+        {"expression": expression, "returnByValue": True, "awaitPromise": await_promise},
+        session_id,
+        timeout,
+    )
+    if result.get("exceptionDetails"):
+        raise RuntimeError(result["exceptionDetails"].get("text", "evaluation failed"))
+    return result.get("result", {}).get("value")
+
+
+def screenshot(cdp, session_id):
+    result = cdp.send(
+        "Page.captureScreenshot",
+        {"format": "png", "fromSurface": True, "captureBeyondViewport": False},
+        session_id,
+    )
+    return base64.b64decode(result["data"])
+
+
+def analyze(cdp, session_id, png_bytes):
+    data_url = "data:image/png;base64," + base64.b64encode(png_bytes).decode()
+    return evaluate(cdp, session_id, analysis_expression(data_url), await_promise=True)
+
+
+def parse_args(argv):
+    if len(argv) < 3 or len(argv) > 5:
+        print("usage: chrome-shot <file.html> <out.png> [seconds=5] [WxH=1280x800]", file=sys.stderr)
+        raise SystemExit(2)
+    html = Path(argv[1])
+    out = Path(argv[2])
+    secs = 5
+    width, height = 1280, 800
+    if len(argv) >= 4:
+        try:
+            secs = float(argv[3])
+        except ValueError:
+            print(f"chrome-shot: seconds must be a number, got {argv[3]!r}", file=sys.stderr)
+            raise SystemExit(2)
+    if len(argv) >= 5:
+        dims = argv[4].lower().replace("x", "x").split("x")
+        if len(dims) != 2:
+            print(f"chrome-shot: size must be WxH, got {argv[4]!r}", file=sys.stderr)
+            raise SystemExit(2)
+        try:
+            width, height = int(dims[0]), int(dims[1])
+        except ValueError:
+            print(f"chrome-shot: size must be WxH integers, got {argv[4]!r}", file=sys.stderr)
+            raise SystemExit(2)
+    if not html.is_file():
+        print(f"chrome-shot: no such file: {html}", file=sys.stderr)
+        raise SystemExit(2)
+    if secs < 0:
+        print(f"chrome-shot: seconds must be >= 0, got {secs}", file=sys.stderr)
+        raise SystemExit(2)
+    if width <= 0 or height <= 0:
+        print(f"chrome-shot: size must be positive, got {width}x{height}", file=sys.stderr)
+        raise SystemExit(2)
+    return html, out, secs, width, height
+
+
+def main():
+    html, out, secs, width, height = parse_args(sys.argv)
+    root = html.parent.resolve()
+    out = out.resolve() if out.is_absolute() else (Path.cwd() / out).resolve()
+    out.parent.mkdir(parents=True, exist_ok=True)
+    server = start_server(root)
+    chrome = None
+    cdp = None
+    temp_dir = tempfile.mkdtemp(prefix="chrome-shot-")
+    console_lines = []
+    try:
+        url = f"http://127.0.0.1:{server.server_address[1]}/{urllib.parse.quote(html.name)}"
+        chrome, ws_url = launch_chrome(find_chrome(), os.path.join(temp_dir, "profile"), width, height)
+        cdp = CDP(ws_url)
+        target = cdp.send("Target.createTarget", {"url": "about:blank"})
+        session = cdp.send("Target.attachToTarget", {"targetId": target["targetId"], "flatten": True})["sessionId"]
+
+        def on_console(params):
+            args = params.get("args", [])
+            text = " ".join(
+                str((a or {}).get("value", (a or {}).get("description", ""))) for a in args
+            ).strip()
+            kind = params.get("type", "")
+            if kind in ("error", "warning", "assert"):
+                console_lines.append(f"console {kind}: {text[:500]}")
+            elif kind in ("log", "info", "debug"):
+                console_lines.append(f"console {kind}: {text[:300]}")
+
+        def on_exception(params):
+            details = params.get("exceptionDetails", {}) or {}
+            text = details.get("text", "exception")
+            exc = (details.get("exception") or {}).get("description", "")
+            console_lines.append(f"console error (exception): {text} {exc}"[:500])
+
+        def on_log(params):
+            entry = params.get("entry", {}) or {}
+            level = entry.get("level", "")
+            text = entry.get("text", "")
+            if level in ("error", "warning"):
+                console_lines.append(f"console {level} (log): {text[:500]}")
+
+        cdp.on("Runtime.consoleAPICalled", on_console)
+        cdp.on("Runtime.exceptionThrown", on_exception)
+        cdp.on("Log.entryAdded", on_log)
+
+        for domain in ("Page", "Runtime", "Network", "Log"):
+            cdp.send(f"{domain}.enable", {}, session)
+        cdp.send(
+            "Emulation.setDeviceMetricsOverride",
+            {"width": width, "height": height, "deviceScaleFactor": 1, "mobile": False},
+            session,
+        )
+        nav = cdp.send("Page.navigate", {"url": url}, session, NAV_TIMEOUT_MS)
+        if nav.get("errorText"):
+            raise RuntimeError(nav["errorText"])
+        deadline = time.time() + NAV_TIMEOUT_MS / 1000.0
+        while time.time() < deadline:
+            try:
+                if evaluate(cdp, session, "document.readyState") == "complete":
+                    break
+            except Exception:
+                pass
+            time.sleep(0.1)
+        if secs > 0:
+            time.sleep(secs)
+        png = screenshot(cdp, session)
+        out.write_bytes(png)
+        stats = analyze(cdp, session, png)
+        if not stats or stats.get("error"):
+            print(f"chrome-shot: wrote {out} but frame analysis failed; check console output below", file=sys.stderr)
+        else:
+            cells = stats.get("cells") or []
+            luma = float(stats.get("luma", 0))
+            peak = max(cells) if cells else 0
+            print(f"chrome-shot: wrote {out} ({stats.get('width')}x{stats.get('height')}, mean luma {luma:.1f}, peak {peak})")
+            if is_black_frame(luma, peak):
+                for line in console_lines:
+                    print(line, file=sys.stderr)
+                print(
+                    f"chrome-shot: FAIL: PNG is almost uniformly black (mean luma {luma:.1f}, peak {peak} on 32x32 downscale); "
+                    f"the page likely drew nothing. Console: {len(console_lines)} line(s) printed above.",
+                    file=sys.stderr,
+                )
+                return 1
+        for line in console_lines:
+            print(line)
+        errors = sum(1 for l in console_lines if l.startswith("console error") or "exception" in l)
+        warnings = sum(1 for l in console_lines if l.startswith("console warning"))
+        print(f"chrome-shot: console: {errors} error(s), {warnings} warning(s), {len(console_lines)} line(s) total")
+        return 0
+    finally:
+        if cdp:
+            cdp.close()
+        if chrome:
+            kill_chrome(chrome)
+        server.shutdown()
+        server.server_close()
+        shutil.rmtree(temp_dir, ignore_errors=True)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

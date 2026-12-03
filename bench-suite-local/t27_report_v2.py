@@ -50,16 +50,18 @@ GROUPS = [
   "Voxel pagoda at high effort with vision tools, isolated instance."),
  ("T36 · LOW + vision · Blender dawn shot (bl_t3)", ["t36-bl-t3-low-vision"],
   "Blender dawn shot at low effort with vision tools."),
- ("T40 · Godot harness fixed (guard, godot-shot, error summary), LOW + vision, guidance_v3 · Godot pagoda (gd_t3)", ["t40-gd-t3-low-vision-fixed"],
-  "Godot pagoda at low effort with vision, on the fixed harness (guard, godot-shot, error summary), no kit."),
- ("T38 · owner kit + guidance_v4, LOW + vision (v3 extension, 480p note) · Godot pagoda (gd_t3) and Blender dawn shot (bl_t3)", ["t38-gd-t3-kit-low-vision","t38-bl-t3-kit-low-vision","t38-gd-t3-kit-low-vision-unfixed-stopped","t38-bl-t3-kit-low-vision-failed-epipe-0912"],
-  "Godot pagoda and Blender dawn shot at low effort with vision, using the owner kit; the last two are the set-aside attempts (unfixed tools, client EPIPE)."),
- ("T37 · Godot explorable 3D pagoda (gd_t3), LOW, no vision / LOW + vision", ["t37-gd-t3-low", "t37-gd-t3-low-vision"],
-  "Godot pagoda at low effort, blind vs vision; both hit the 2 h cap with the unfixed setup (see Recent)."),
  ("T36 · LOW + vision (images readable), compaction reserve 32768", ["t36-voxel_vision-low-vision","t36-lighthouse-low-vision","t36-bl-t3-low-vision","t36-bl-t2-low-vision","t36-pymovie-low-vision"],
   "Low-effort vision batch (voxel, lighthouse, Blender, movie) with a larger compaction reserve."),
+ ("T37 · Godot explorable 3D pagoda (gd_t3), LOW, no vision / LOW + vision", ["t37-gd-t3-low", "t37-gd-t3-low-vision"],
+  "Godot pagoda at low effort, blind vs vision; both hit the 2 h cap with the unfixed setup (see Recent)."),
+ ("T38 · owner kit + guidance_v4, LOW + vision (v3 extension, 480p note) · Godot pagoda (gd_t3) and Blender dawn shot (bl_t3)", ["t38-gd-t3-kit-low-vision","t38-bl-t3-kit-low-vision","t38-gd-t3-kit-low-vision-unfixed-stopped","t38-bl-t3-kit-low-vision-failed-epipe-0912"],
+  "Godot pagoda and Blender dawn shot at low effort with vision, using the owner kit; the last two are the set-aside attempts (unfixed tools, client EPIPE)."),
+ ("T40 · Godot harness fixed (guard, godot-shot, error summary), LOW + vision, guidance_v3 · Godot pagoda (gd_t3)", ["t40-gd-t3-low-vision-fixed"],
+  "Godot pagoda at low effort with vision, on the fixed harness (guard, godot-shot, error summary), no kit."),
+ ("T41 smoke · budget clock v1 (stop-early wording) · lighthouse, LOW + vision, cap 1200 s", ["t41-lighthouse-low-vision-budget"],
+  "Lighthouse at low effort with the budget clock on: finished in 104 s, checker 7/8 (sky_darkens fails); the model's own screenshots were black and it delivered after a syntax check."),
 ]
-NEWEST = ("T36", "T37", "T38", "T40")
+NEWEST = ("T36", "T37", "T38", "T40", "T41")
 def is_newest(title):
     return title.split(" ")[0].rstrip("·").strip() in NEWEST
 SET_ASIDE_SUFFIXES = ("-unfixed-stopped", "-failed-epipe-0912")
@@ -189,10 +191,20 @@ NOTES = [  # (title, text, [(png in _previews, caption)])
   "No-vision: sky and the controls hint only (runtime error in main.gd:65). Vision: grey (main.gd fails to parse: AmbientLight3D, Points, InputMouseMode do not exist). "
   "Control: the owner's kit scene through the kit's preview tool renders fine, so 3D works here; the games were broken and the models never saw the errors.",
   [("t37-nonvision-game.png","T37 no-vision game, 6 s"),("t37-vision-game.png","T37 vision game, 6 s"),("kit-control-scene.png","control: kit template scene, kit preview.py")]),
+ ("Recent · T38/T40 output (2026-12-03, all exit 124 at cap)",
+  "T38 gd (kit, vision): 7/7, 0 script errors, godot-shot 7 lines, guard block 28. "
+  "T38 bl (kit, vision): no auto grade; eye-judged night render of a five-tier pagoda. "
+  "T40 gd (fixed tools, NO kit, vision): grade 1/1 is NOT a pass — run/main_scene is empty so the game cannot run and the grader stops at its first check (godot-shot 8 lines, guard 35). "
+  "Kit vs no-kit is confounded (kit also gives assets and a template). T37 grades quoted as unfixed environment.",
+  [("t38-gd-t3-kit-low-vision-now.png","T38 gd (kit) game, 6 s"),("t38-bl-t3-kit-render3.png","T38 bl (kit) night render"),("t38-gd-kit-pair1.png","T38 gd pair 1"),("t38-gd-kit-pair2.png","T38 gd pair 2"),("t38-gd-kit-pair3.png","T38 gd pair 3"),("t38-gd-kit-pair4.png","T38 gd pair 4")]),
+ ("Recent · T41 smoke: budget clock v1, lighthouse (2026-12-03)",
+  "Same settings as the T36 lighthouse baseline (767 s, 58 calls, 0/8 inline then 8/8 on recheck) plus the budget clock and a stopping policy. It finished in 104 s with 10 messages, checker 7/8. "
+  "The model's own headless screenshots came out black, so it delivered after node --check. The stopping wording (ceiling not a target, completeness over refinement) read as permission to stop at the first runnable version. Playable: _previews/t41-lighthouse-budget/index.html (served from this site).",
+  [("t41-lighthouse-budget-5s.png","T41 lighthouse at 5 s (checker capture)"),("t41-lighthouse-budget-120s.png","T41 lighthouse at 120 s (checker capture)")]),
  ("Recent · runs set aside",
-  "t38-bl-t3-kit-low-vision-failed-epipe-0912: died at 14 min on a client connection error (write EPIPE; server fine, 92 requests, 0 cancelled), re-run at 22:00. "
+  "t38-bl-t3-kit-low-vision-failed-epipe-0912: died at 848 s on a client connection error (write EPIPE; server fine, 92 requests, 0 cancelled), re-run; cause not confirmed. "
   "t38-gd-t3-kit-low-vision-unfixed-stopped: stopped at about 1 h with the unfixed Godot tools, re-run at 22:12 with the guard, godot-shot and error summary. "
-  "T40 is the same fix on the no-kit baseline (guidance_v3), queued on GPU 1.", []),
+  "T40 finished: same fix on the no-kit baseline (guidance_v3), exit 124 at 7200 s.", []),
 ]
 def notes_html():
     out = ""
@@ -206,6 +218,14 @@ PREVIEW_CAPTIONS = {
     "t37-vision-game.png": "T37 vision game, 6 s (still)",
     "t37-nonvision-game.mp4": "T37 no-vision game, 6 s clip (854x480)",
     "t37-vision-game.mp4": "T37 vision game, 6 s clip (854x480)",
+    "t38-gd-t3-kit-low-vision-now.png": "T38 gd (kit) game, 6 s (still)",
+    "t38-bl-t3-kit-render3.png": "T38 bl (kit) night render (five-tier pagoda)",
+    "t38-gd-kit-pair1.png": "T38 gd pair 1",
+    "t38-gd-kit-pair2.png": "T38 gd pair 2",
+    "t38-gd-kit-pair3.png": "T38 gd pair 3",
+    "t38-gd-kit-pair4.png": "T38 gd pair 4",
+    "t41-lighthouse-budget-5s.png": "T41 lighthouse 5 s (checker capture)",
+    "t41-lighthouse-budget-120s.png": "T41 lighthouse 120 s (checker capture)",
 }
 def previews_html():
     d = os.path.join(CAP, "_previews")

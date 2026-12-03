@@ -7,7 +7,7 @@
 Bench arms: model label, reasoning level, grader score / checker pass count, wall time,
 output tokens, tool calls, continues, decode tok/s when a Loom /metrics snapshot pair
 exists next to the run, retries, waste ratio, and per-step prompt/cache stats. Column
-sources are documented in T11-NOTES.md and T25-NOTES.md.
+sources are documented in docs/notes/T11-NOTES.md and docs/notes/T25-NOTES.md.
 
   retries   count of llm/retry events in the DSH session log named by run.json "session"
             (under the ~/.dsh allowlist).

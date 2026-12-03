@@ -79,7 +79,17 @@ pi_call(){  # $1=prompt $2=timeout_s $3=stdout_file [$4=thinking]
   [ -n "$th" ] && args+=( --thinking "$th" )
   [ -n "$PI_TOOLS" ] && args+=( --tools "$PI_TOOLS" )
   [ -n "$PI_AGENT_DIR" ] && args+=( --agent-dir "$PI_AGENT_DIR" )
-  [ -n "${PI_EXT:-}" ] && args+=( -e "$PI_EXT" )  # extension file (T36: keep-last-images)
+  # extensions: PI_EXT may hold several paths separated by colon (T39f); a single path behaves as before
+  if [ -n "${PI_EXT:-}" ]; then
+    IFS=: read -ra _ext_arr <<< "$PI_EXT"
+    for _e in "${_ext_arr[@]}"; do [ -n "$_e" ] && args+=( -e "$_e" ); done
+  fi
+  # budget clock (T39f): BUDGET_CLOCK=1 adds budget-clock.ts and per-arm env ($cap/$d known here)
+  if [ "${BUDGET_CLOCK:-0}" = "1" ]; then
+    args+=( -e "$SUITE/pi/ext/budget-clock.ts" )
+    export BUDGET_SECONDS="$cap"
+    export BUDGET_LOG="$d/budget.log"  # lands in $OUT/$a/budget.log after the work-dir move below
+  fi
   [ -n "${PI_MCP:-}" ] && args+=( --approve )  # trust the work dir so .pi/mcp.json loads (T33a)
   args+=( --session-dir "$d/sessions" --session-id "pi-$a" --print "$1" )
   # Loom /metrics snapshots (owner request 2026-12-02): first call saves metrics_before, every call refreshes metrics_after
@@ -151,6 +161,63 @@ VNOTE
   `SCRIPT ERRORS FOUND` block when there are any. Read it before anything else, fix, and run again. Do not pipe it away.
 - `--headless` renders nothing: use it for logic tests only, never for looking.
 GNOTE
+    ;; esac
+    # T39e: deliver early — T37/T38/T40 all hit the cap with nothing finished saved
+    case "$a" in gd_*|bl_*|cad_*) cat >> "$d/AGENTS.md" <<DNOTE
+
+## Deliver early
+
+- Save a runnable/renderable/exportable build at the required output path within the first third of the cap (${cap}s total, cut off without warning), then refine it.
+- Stop when the brief's checklist is met; do not polish past it. Do not leave scratch files named like the deliverable.
+- Check yourself any time with: selfcheck <godot|blender|cad> <folder> — it prints READY only when the deliverable is present and runs.
+DNOTE
+    ;; esac
+    # T39f: completion and termination — budget-clock runs only (BUDGET_CLOCK=1), baseline prompt unchanged otherwise.
+    # T39h adds BUDGET_TEXT gating: v1 (default, also when BUDGET_TEXT is unset) adds the text below,
+    # none adds nothing (status-only arms), floor adds v1 minus the two tail sentences plus the
+    # do-not-finish line, verify adds a short text naming the verification phase. Unknown values
+    # fall back to v1. BUDGET_CLOCK 0/unset adds nothing, so the baseline prompt stays byte-identical.
+    _bt="${BUDGET_TEXT:-v1}"
+    case "$_bt" in v1|none|floor|verify) ;; *) _bt=v1;; esac
+    if [ "${BUDGET_CLOCK:-0}" = "1" ]; then
+      if [ "$_bt" = v1 ]; then cat >> "$d/AGENTS.md" <<CNOTE
+
+## Completion and termination (budget clock on)
+
+- The objective is a complete satisfactory artifact within budget, not perfection. Completeness beats refinement.
+- No new features in refinement; each extra iteration must fix a specific significant defect.
+- Stop when the artifact meets the brief and has no significant defect, or when two consecutive refinements show
+  no meaningful improvement. Keep the best working version.
+- Reserve the last 10% for validation, saving and delivery. The budget is a ceiling, not a target.
+CNOTE
+      elif [ "$_bt" = floor ]; then cat >> "$d/AGENTS.md" <<CNOTE
+
+## Completion and termination (budget clock on)
+
+- The objective is a complete satisfactory artifact within budget, not perfection.
+- Do not finish before the floor unless you have looked at your output.
+- No new features in refinement; each extra iteration must fix a specific significant defect.
+- Stop when the artifact meets the brief and has no significant defect, or when two consecutive refinements show
+  no meaningful improvement. Keep the best working version.
+- Reserve the last 10% for validation, saving and delivery.
+CNOTE
+      elif [ "$_bt" = verify ]; then cat >> "$d/AGENTS.md" <<CNOTE
+
+## Completion and termination (budget clock on)
+
+- Phases: production, verification, refinement, delivery.
+- In the verification phase: look at the output at least twice and fix what you see; do not add features.
+- Stop when the artifact meets the brief and has no significant defect. Reserve the last 10% for validation, saving and delivery.
+CNOTE
+      fi
+    fi
+    # T39h: lighthouse arms always get chrome-shot (every sweep arm, any budget settings; budget gating above is untouched)
+    case "$a" in lighthouse) cat >> "$d/AGENTS.md" <<'LNOTE'
+
+## Lighthouse: looking at the page
+
+To look at a page, run `chrome-shot <file.html> <out.png> [seconds] [WxH]` (it serves the folder over local HTTP and screenshots with the checker's GPU flags, printing console errors) and read the PNG; do not trust headless Chrome screenshots alone.
+LNOTE
     ;; esac
   }
   # owner's starter kits (blender|cad|godot, copied from Nimo): KIT=<name> puts it in ./kit and points AGENTS.md at it

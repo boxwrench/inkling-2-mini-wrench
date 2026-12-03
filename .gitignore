@@ -1,5 +1,5 @@
 # Wrench: a custom-build workflow for Inkling 2 Mini
-# Local tracking set. First commit authorised by the owner 2026-12-02; still no remote.
+# Local tracking set. Public repository (Apache-2.0 code, CC BY 4.0 docs).
 # Per REPO-PROPOSAL.md, plus: experiments/sources/ (nested upstream git repos),
 # experiments/assets/loom-base/model/ (fetched base package), tmp/.
 
@@ -17,6 +17,7 @@ experiments/assets/loom-base/venv/
 experiments/assets/loom-base/model/
 experiments/build/llama-cpu/
 experiments/build/llama-rocm/
+experiments/build/
 tools/pi-1.7.0/node_modules/
 
 # vendored upstream sources (nested git repositories; referenced by pinned revision)
@@ -67,3 +68,6 @@ bench-suite-local/capability/guidance_v4/
 # local engine and editor state
 tools/godot/
 .claude/
+
+# owner's private suite patch (diff against the suite kept outside this repo)
+bench-suite-local.patch
