@@ -229,9 +229,21 @@ code{font-family:var(--font-mono);font-size:.88em;background:color-mix(in srgb,v
   <h3>The Blender shot</h3>
   <p>The Blender dawn pagoda (<code>bl_t3</code>), cap 5,400 s. Before the clock, no run of this task ever produced its video within the cap.</p>
   <div class="pair">
-    <figure><video class="media" src="assets/blender-t43-s2.mp4" poster="assets/blender-t43-s2.jpg" controls muted loop preload="none"></video><figcaption>Floor clock: delivered a 10 s, 1080p video in 4,523 s (84% of the cap). Its own README says the art is not polished.</figcaption></figure>
+    <figure><video class="media" src="assets/blender-t43-s2.mp4" poster="assets/blender-t43-s2.jpg" controls muted loop preload="none"></video><figcaption>Floor clock, low effort: delivered a 10 s, 1080p video in 4,523 s (84% of the cap). Its README says the art is basic.</figcaption></figure>
+    <figure><video class="media" src="assets/blender-t44-high.mp4" poster="assets/blender-t44-high.jpg" controls muted loop preload="none"></video><figcaption>Floor clock, high effort: also delivered, in 4,561 s. A different pagoda: ten red slab tiers with glowing lanterns, but a large dark wall fills the back of the frame and there is no sun or water.</figcaption></figure>
   </div>
-  <div class="note warn">The no-clock run ended after 417 s with no video. That was not a decision to finish: the model returned one empty reply (42 output tokens, no content) mid-work and the session ended. It happened once in about 2,900 model turns across these runs, so we do not count it as a baseline. Treat the Blender comparison as one delivered run against none, not as a measured gap.</div>
+  <div class="tablewrap"><table id="bl-profiles">
+    <thead><tr><th>Blender run</th><th>Wall</th><th>Delivered</th><th>Model share of time</th><th>Output tokens</th><th>First looked at an image</th><th>Images viewed</th></tr></thead>
+    <tbody>
+      <tr><td>Floor clock, low</td><td class="num">4,523 s</td><td>yes</td><td class="num">73%</td><td class="num">71k</td><td class="num">8 min</td><td class="num">20</td></tr>
+      <tr><td>Floor clock, high</td><td class="num">4,561 s</td><td>yes</td><td class="num">90%</td><td class="num">121k</td><td class="num">29 min</td><td class="num">11</td></tr>
+      <tr><td>No clock, low (rerun)</td><td class="num">5,400 s <span class="tag cap">hit the cap</span></td><td>no video</td><td class="num">89%</td><td class="num">157k</td><td class="num">5 min</td><td class="num">59</td></tr>
+    </tbody></table></div>
+  <div class="note"><strong>What the Blender pair says (one run each).</strong>
+    (1) With the floor clock the task finished at both effort levels. Without it, the rerun kept refining for the full 90 minutes (376 turns, 59 images viewed) and never wrote a video, which matches the earlier runs that hit their caps.
+    (2) High effort was not better here. It thought for about twice as many tokens, did not look at a render until minute 29, and its video has a large dark wall in frame and no sun or water. The low run's pagoda is plainer but cleaner and has a sun and mist.
+    (3) Both clock runs spent their final stretch on a long render, then stopped.</div>
+  <div class="note warn">An earlier no-clock Blender run (T43) ended after 417 s on a single empty model reply. That was a harness or sampler fault, not a decision to finish, and it is not counted. A second high-effort attempt stalled when a <code>blender -V</code> command hung for 33 minutes. It was restarted from scratch and the stalled attempt is kept as evidence.</div>
 
   <h2>Method and limits</h2>
   <ul>

@@ -61,6 +61,7 @@ One-page index of everything run or queued. Detail per run is in `LOOM-LEDGER.md
 | E056 / T40 | Godot pagoda (`gd_t3`) at `low` with vision, fixed tools, NO kit | exit 124 at 7200 s cap; 449 steps, 449 tools, 238,652 out tok, cache 80.5%, dec 47.4 tok/s, model 3.3 m → tool 116.7 m (n=1); `grade.log` 1/1 NOT a pass (`run/main_scene=""`, grader stops at first check); `godot-shot` 8 lines, guard 35 | 1/1 (NOT a pass) | `T37-T40-NOTES.md` |
 | E057 / T41-T42 | Budget clock + stopping policy, lighthouse `low`, cap 1200 s, `chrome-shot` for all | T41 v1 stopped at 104 s (7/8); T42: no clock 1,200 s (cap, 8/8), status-only 1,010 s (8/8), floor 793 s (8/8), verify phase 1,009 s (7/8) | n=1 each; screenshot tool mattered most, clocks finished 16-34% sooner; repeat and try `bl_t3` next |
 | E058 / T43 | Repeats of clock arms on lighthouse (S1, S2 x4 incl. T42, S0 x2) and `bl_t3` S0 vs S2, `low`, cap 5400 s on Blender | S2 delivered the Blender video (4,523 s); S0 ended on one empty reply at 417 s | See `LOOM-LEDGER.md` E058 |
+| E059 / T44-T45 | `bl_t3` floor clock at `high`; `bl_t3` no clock at `low` rerun; cap 5400 s | High delivered (4,561 s) but not better by eye; no-clock hit the cap with no video | See `LOOM-LEDGER.md` E059 |
 
 ## In flight
 T32 done (E043-E045: `bl_t3`, `bl_t2`, derived `pymovie`, all at `low` with pi 1.7.0 + merged
