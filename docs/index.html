@@ -216,6 +216,23 @@ code{font-family:var(--font-mono);font-size:.88em;background:color-mix(in srgb,v
     (3) The extra verify phase (S3) did not help: it looked at fewer screenshots and missed that the sky never darkens.
     (4) These differences are small and each is one run. The sensible next step is to repeat S0, S1 and S2 a few times and to try a harder brief where the stopping problem was worst (the Blender shot).</div>
 
+  <h3>The repeats (T43)</h3>
+  <p>Same lighthouse brief and setup as the sweep, repeated on both GPUs, then the Blender pagoda shot that never used to finish. Low effort throughout.</p>
+  <div class="tablewrap"><table id="repeats">
+    <thead><tr><th>Arm</th><th>Runs (wall, checker)</th></tr></thead>
+    <tbody>
+      <tr><td>S0 no clock</td><td>1,200 s cap-hit 8/8 &middot; 1,100 s</td></tr>
+      <tr><td>S1 status only</td><td>1,010 s 8/8 &middot; 935 s 7/8 (console error) &middot; 699 s 8/8 &middot; 1,101 s 8/8</td></tr>
+      <tr><td>S2 floor</td><td>793 s 8/8 &middot; 459 s 8/8 &middot; 623 s 8/8 &middot; 1,131 s 8/8</td></tr>
+    </tbody></table></div>
+  <div class="note">Across four runs each, S2 has a median of about 700 s against about 970 s for S1, with the same quality. It is also the most variable (459 s to 1,131 s). The lighthouse brief passes at low effort whichever arm runs it, so it cannot separate the arms on quality; it only shows time.</div>
+  <h3>The Blender shot</h3>
+  <p>The Blender dawn pagoda (<code>bl_t3</code>), cap 5,400 s. Before the clock, no run of this task ever produced its video within the cap.</p>
+  <div class="pair">
+    <figure><video class="media" src="assets/blender-t43-s2.mp4" poster="assets/blender-t43-s2.jpg" controls muted loop preload="none"></video><figcaption>Floor clock: delivered a 10 s, 1080p video in 4,523 s (84% of the cap). Its own README says the art is not polished.</figcaption></figure>
+  </div>
+  <div class="note warn">The no-clock run ended after 417 s with no video. That was not a decision to finish: the model returned one empty reply (42 output tokens, no content) mid-work and the session ended. It happened once in about 2,900 model turns across these runs, so we do not count it as a baseline. Treat the Blender comparison as one delivered run against none, not as a measured gap.</div>
+
   <h2>Method and limits</h2>
   <ul>
     <li><strong>One run per cell.</strong> Differences of a few minutes or one check are within run-to-run noise.</li>
