@@ -1,0 +1,33 @@
+{
+  "model": "inkling-2-mini",
+  "trials": [
+    {
+      "prompt_tokens": 1930,
+      "completion_tokens": 256,
+      "first_token_seconds": 0.345,
+      "stream_decode_tokens_per_second": 159.47,
+      "server_timings": {}
+    },
+    {
+      "prompt_tokens": 1930,
+      "completion_tokens": 256,
+      "first_token_seconds": 0.346,
+      "stream_decode_tokens_per_second": 167.73,
+      "server_timings": {}
+    },
+    {
+      "prompt_tokens": 1930,
+      "completion_tokens": 256,
+      "first_token_seconds": 0.347,
+      "stream_decode_tokens_per_second": 152.35,
+      "server_timings": {}
+    }
+  ],
+  "median_first_token_seconds": 0.346,
+  "median_stream_decode_tokens_per_second": 159.47,
+  "vision": {
+    "answer": "red, blue",
+    "expected": "red, blue",
+    "seconds": 0.508
+  }
+}

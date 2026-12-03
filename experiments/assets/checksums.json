@@ -1,0 +1,114 @@
+{
+  "ccore-bf16/model-00001-of-00025.safetensors": {
+    "bytes": 3073620600,
+    "sha256": "1c554d2aa6996a294855f380c56c491e643fe422c3380d5cb89c2f091d914a24"
+  },
+  "ccore-bf16/model-00002-of-00025.safetensors": {
+    "bytes": 2097631216,
+    "sha256": "180b63d115d0f4602097deea0f908ed468c1c3100d38c60ce5941df237c5990b"
+  },
+  "ccore-bf16/model-00003-of-00025.safetensors": {
+    "bytes": 2097926384,
+    "sha256": "16023719c0314514f1a27fec3c4addac32a6e7e8694e8f3460f8feee1684c356"
+  },
+  "ccore-bf16/model-00004-of-00025.safetensors": {
+    "bytes": 2097640664,
+    "sha256": "81d274b93133056a525111f4785e5748edb3b9907e79ff80e495e694fb62b66c"
+  },
+  "ccore-bf16/model-00005-of-00025.safetensors": {
+    "bytes": 2097631224,
+    "sha256": "b9bf41e986cff51ea3756a043ae865752f025531933ce1d07b340f66fb0e121a"
+  },
+  "ccore-bf16/model-00006-of-00025.safetensors": {
+    "bytes": 2097631224,
+    "sha256": "64507c300bce71c0ffdda68fb229989f8c54d95ee0ae2f09a4201224a90d9bb5"
+  },
+  "ccore-bf16/model-00007-of-00025.safetensors": {
+    "bytes": 2097631224,
+    "sha256": "4c93ba56ca5086d8feb67364587390f01cd59f987b955dcb02d9076535b92066"
+  },
+  "ccore-bf16/model-00008-of-00025.safetensors": {
+    "bytes": 2097631224,
+    "sha256": "e39927ea360061bfd3eadcb577406574a5225681be7d933e170f9b3a0bef0426"
+  },
+  "ccore-bf16/model-00009-of-00025.safetensors": {
+    "bytes": 2097926384,
+    "sha256": "f361bda79bed786172a7ce921492194c4a5aa6b946cd40bb137791994c97958c"
+  },
+  "ccore-bf16/model-00010-of-00025.safetensors": {
+    "bytes": 2092920592,
+    "sha256": "98f04d3562cbf5c33ef5081b2372569197fc060a0dbfd263420aa200fd5388e5"
+  },
+  "ccore-bf16/model-00011-of-00025.safetensors": {
+    "bytes": 2092911144,
+    "sha256": "5557d95b8061a8df2306bf6a8dee4114cbf942bed45287c7501ef5510273943a"
+  },
+  "ccore-bf16/model-00012-of-00025.safetensors": {
+    "bytes": 2092911136,
+    "sha256": "2ecd580258b7021df7768eae872462537f4ccacef79deda5a1ea5da9645bc0d8"
+  },
+  "ccore-bf16/model-00013-of-00025.safetensors": {
+    "bytes": 2092911144,
+    "sha256": "d9b1746f17e50456b6e64a57e9a88233525192329ed63a4d8b14d818bd056159"
+  },
+  "ccore-bf16/model-00014-of-00025.safetensors": {
+    "bytes": 2092911144,
+    "sha256": "ddd81f1cfe49d4aa4f11bebb26c696310ca45e01f354491cab81298aa96187fb"
+  },
+  "ccore-bf16/model-00015-of-00025.safetensors": {
+    "bytes": 2092911144,
+    "sha256": "508dcf046e2e025395d3460b6c71c309fa96e003450860193671e3ae818e658a"
+  },
+  "ccore-bf16/model-00016-of-00025.safetensors": {
+    "bytes": 2093206304,
+    "sha256": "3046bc8ba17d6883072328ed33b4a14ee80b57bcd14fafeaf5588f04da0ec20e"
+  },
+  "ccore-bf16/model-00017-of-00025.safetensors": {
+    "bytes": 2092920576,
+    "sha256": "4eb3858b38a62c17c037ca7be93f070ad9a2c7ea2a975a8ad518744d46a90777"
+  },
+  "ccore-bf16/model-00018-of-00025.safetensors": {
+    "bytes": 2092911128,
+    "sha256": "8e4b5a677cead82d4503f21fccc6962f499dfadf55c01089b4e27814c5ca4b67"
+  },
+  "ccore-bf16/model-00019-of-00025.safetensors": {
+    "bytes": 2093206280,
+    "sha256": "ccccf67bfe6ffa92f88a045bd37da8e38fee271b4b1f4f02beb61184639f7abc"
+  },
+  "ccore-bf16/model-00020-of-00025.safetensors": {
+    "bytes": 2097640632,
+    "sha256": "35d0b626a383e0fee1cae9336b35f55290d1adcdd7619bbb9e57aa563d389b3b"
+  },
+  "ccore-bf16/model-00021-of-00025.safetensors": {
+    "bytes": 2097631192,
+    "sha256": "a07586c7d651f1ab87ff0f8462349457e70e3690ce6888dfb63212bd2d6ce9cf"
+  },
+  "ccore-bf16/model-00022-of-00025.safetensors": {
+    "bytes": 2097631192,
+    "sha256": "e5ab5f983f16e04aafc7b83af16ef870b3d634cf4f3ddc36cfaff5f46b65739e"
+  },
+  "ccore-bf16/model-00023-of-00025.safetensors": {
+    "bytes": 2097631192,
+    "sha256": "274c4bc93edb0141a1dec879df7d1bb623dd36497bf49f81ba3b6bd7d7f92e73"
+  },
+  "ccore-bf16/model-00024-of-00025.safetensors": {
+    "bytes": 3220261672,
+    "sha256": "8218a1b494464140d1099ef3e61ea0f7bde28f154262c67c1035eec8c11c19b2"
+  },
+  "ccore-bf16/model-00025-of-00025.safetensors": {
+    "bytes": 382114032,
+    "sha256": "d70239352b58816625f651c760eed454fe8e916d82477867246f31ee457de47e"
+  },
+  "loom-base/model/parameter/Inkling-2-Mini-UD-Q4_K_XL.gguf": {
+    "bytes": 17629759456,
+    "sha256": "e62d463c135ffe283df8d94b279a96ca145ac128b52ce854478613045bf4de15"
+  },
+  "loom-base/model/parameter/dspark-Inkling-2-Mini-Q8_0.gguf": {
+    "bytes": 402278560,
+    "sha256": "2ec78510da837e8fc3be54a14757a0c5fbd2d8d9e85a0d92853fafdf674f3773"
+  },
+  "loom-base/model/parameter/mmproj-BF16.gguf": {
+    "bytes": 641805760,
+    "sha256": "2c165c78790e78a3f45a2d1e9e931083e52ee69d45ff2a0dc9c281fdf1a666e7"
+  }
+}

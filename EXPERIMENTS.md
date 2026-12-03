@@ -1,0 +1,70 @@
+# Experiments tracker
+
+One-page index of everything run or queued. Detail per run is in `LOOM-LEDGER.md` (E-numbers, raw paths); task write-ups are `T*-NOTES.md`; task orders are in `ORDERS.md`; plans in `BENCH-PLAN.md`; open items in `TODO.md`. **Update this file whenever a task finishes or a decision changes** (Claude does it on review).
+
+## Decisions in effect (2026-12-01)
+- Runtime: Loom only. LoopCD, Radiance and the Paiton port are dropped (a LoopCD-Logits claim by another author is unverified: see `TODO.md`).
+- Production: `inkling-loom-coder.service`, GPU 0, port 8094, card `model-rdna4-markers-128k-sampler.json`, 131,072 context, DSpark depth 1, `INKLING_LOOM_MEMORY=30gib`, chunk pre-selection sampler patch (E026).
+- DSH Web uses Loom (`dsh-inkling.yml`; Q4 fallback `dsh-inkling-q4-fallback.yml`, port 8093, stopped). Headless tool-call check passed (`benchmarks/results/loom-rt/dsh-cutover-check.jsonl`); image upload in the web UI is untested.
+- Reasoning level default: `low` (Stage 0 evidence: E021-E023; not yet compared against `high` or Paiton).
+- Rig: GPU 0 production and DSH; GPU 1 bench (bench Loom on 18495, Paiton on 8195 when run).
+
+## Done
+| ID | Question | Result | Verdict | Notes |
+|---|---|---|---|---|
+| E001-E003 | One-card comparison; Q4 baseline on scene cases | Q4_K_M baseline captured (71 tok/s earlier with DSpark) | BASELINE | ledger |
+| E004 | Loom passes the scene gate (G1)? | 7/7 checks incl. vision gantry and tool call | PASS | ledger |
+| E006-E010 | DSpark depth (S1) | depth 1 kept: 108.9 tok/s; depths 2 and 3 slower and change greedy output | KEEP depth 1 | ledger |
+| E011-E012 | Restore 64K endpoint | works (a 4-token cap expires inside reasoning; use at least 96) | PASS | ledger |
+| E013-E014 | 128K context | 120K needle correct, 110 tok/s shallow, 54 at 120K, cold 120K prefill 40 s, 4.4 GiB free; now production | PASS | ledger |
+| E015 / T3 | Prefix reuse and the 503 | one retained checkpoint; 0.4 s TTFT at 32K, 0.7 s at 120K when retained; 503 at 120K | PASS | `T3-NOTES.md` |
+| T2 | Why verify cost grows with depth | experts merged across rows; cost is bytes (expert union); nothing to change | NO LEAD | `T2-NOTES.md` |
+| E016 / T5 | Depth 1 under production sampling | 1.16-1.22x; sampled decode 13-15% slower than greedy | KEEP | `T5-NOTES.md` |
+| E017 / T6 | 120K 503 fix | 30 GiB budget removes it, speed unchanged; applied to production | ADOPTED | `T6-NOTES.md` |
+| T7b | Sampling cost source | 20 full-vocabulary passes per sampled row, latency-bound | EXPLAINED | `T7b-NOTES.md` |
+| E026 / T14 | Sampler patch A/B | +12.6-15.7% sampled decode, greedy and sampled output identical; applied to production | ADOPTED | `T14-NOTES.md` |
+| E018 | Sampling controls (T7) | not run; superseded by T7b and E026 | NOT RUN | ledger |
+| ROOFLINE | Decode ceilings | short context about 70% of bandwidth wall; long context 50-55% | REFERENCE | `ROOFLINE.md` |
+| E019 / T8 | Bench suite runs locally, graders match Nimo | 24/24, 10/10, 7/7 reproduced | PASS | `T8-NOTES.md` |
+| E020 / T9 | Lighthouse arm, level patches | arm and checker work; DSH sends the level | PASS | `T9-NOTES.md` |
+| E021 | Stage 0 low, `bl_t1` | 23/24 in 96 s | PASS | ledger |
+| E022 | Stage 0 low, `lighthouse` | strong scene in 304 s (checker 8/8 after rerun) | PASS | ledger |
+| E023 | Stage 0 low, `bl_fix` | failed 1/2 after retries, 142K tokens wasted | FAIL | ledger |
+| E024 / T11 | Results collector | works on arms and raw DSH sessions | PASS | `T11-NOTES.md` |
+| E025 / T13 | Stacked pi adapter export | 96/96 attention tensors merged, 744-tensor check passes; never loaded | PASS (export) | `T13-NOTES.md` |
+| E027 / T17 | `bl_fix` runaway cause | sampler patch excluded; not reproducible in 20 replays; retries ended at about 303 s | NOT REPRODUCED | `T17-NOTES.md` |
+| T12 | pi runner | built, dry-run against stub only | READY | `T12-NOTES.md` |
+| T20 | LastLoop KV feasibility | capacity lever (halves global KV, about 2 GB at 120K), not a speed lever; 3-6 h, medium-high risk | PARKED | `T20-NOTES.md` |
+| E028 / T22 | Long generation cut at about 300 s? | not reproduced via curl or DSH (488 s and 325 s streams uncut); production `maxTokens` 16,384 keeps steps near 150 s | NOT REPRODUCED | `LOOM-LEDGER.md`, `benchmarks/results/loom-rt/T22/` |
+| T23 | Lighthouse inline check | checker socket-timeout bug fixed, 8/8 under systemd-run | FIXED | `T23-NOTES.md` |
+| (docs) | README refresh, cleanup proposal, Paiton launcher prep | done; nothing deleted | DONE | `README.md`, `CLEANUP-PROPOSAL.md`, `PAITON-PREP.md` |
+| T28.1 | Lighthouse checker ignores `tmp/`, `node_modules/`, `sessions/`, `toolkit/`, `vendor/` | copies of `t27c-pi-high` and `t27d-pi-high-2700` now grade 8/8 instead of 0/8 | FIXED | `T28-NOTES.md` |
+| E037 / T28 | pi 1.7.0, 32K output, `high`, stacked Coder + adapter on `lighthouse` | 8/8 in 776 s; 66 steps, 65 tools, 50,093 out tok, prompt med/max 35,098 / 94,504 | PASS | `T28-NOTES.md` |
+| E038 / T28 | same pi 1.7.0 setup, plain Coder (control) | 8/8 but exit 124 at the 2700 s cap; 151 steps, 148 tools, 137,384 out tok; two Loom context 400s | PASS (truncated at cap) | `T28-NOTES.md` |
+| E039 / T29 | voxel pagoda (`voxel_novision`) at `high`, pi 1.7.0 + merged adapter | 7/7 in 1,424 s; 60 steps, 59 tools, 49,382 out tok, prompt med/max 35,950 / 76,658 | PASS | `T29-NOTES.md` |
+| E040 / T29b | lighthouse at `low`, same stack | 8/8 in 403 s; 50 steps, 49 tools, 28,115 out tok, prompt med/max 44,996 / 62,330 | PASS | `T29-NOTES.md` |
+| E041 / T29b | voxel pagoda at `low`, same stack | 6/7 in 58 s (finished in one turn, not rerun); only `frames_change` fails (1 s diff 0.0179) | 6/7 | `T29-NOTES.md` |
+| E042 / T33a | OpenSCAD install, runner wiring, SolidCraft MCP under pi | OpenSCAD 2021.01 headless works; `pi mcp list` connects solidcraft (8 tools); patch 11 diffs round-trip; `cad_sc_t1` parity 7/7 | PASS (prep) | `T33-NOTES.md` |
+| E043 / T32 | Blender dawn shot (`bl_t3`) at `low`, pi + merged adapter | 10 s 1920×1080 24 fps `shot.mp4`, `shot.blend`, scripts, poster in 766 s; no wired auto grader (rubric/eye) | PASS (deliverables) | `T32-NOTES.md` |
+| E044 / T32 | Blender pagoda generator (`bl_t2`) at `low` | 19/27 (grader unverified on 5.3); pagoda below z=0, no surface relief/emissive; all budgets and glTF checks pass | 19/27 | `T32-NOTES.md` |
+| E045 / T32 | Derived Python 2D pagoda movie with sound (`pymovie`) at `low` | 22 s 1280×720 24 fps MP4 with AAC (mean −26.4 dB), contact sheet; checker 6/6 in 134 s | PASS (6/6) | `T32-NOTES.md` |
+| E046 / T33b | OpenSCAD printable pagoda (`cad_t3`) at `low`, pi 1.7.0 + merged adapter | 18/24 in 211 s; watertight/bed/height/footprint pass, `support-free` fails on finial + tiers; 7 STLs + `.scad` + renders | 18/24 | `T33-NOTES.md` |
+| E047 / T33b | SolidCraft printable pagoda (`cad_sc_t3`) at `low`, same stack | 18/24 in 770 s; SolidCraft MCP driven (18 tool calls); same `support-free` fails; 7 STLs + STEPs + `.sc` + renders | 18/24 | `T33-NOTES.md` |
+| E048 / T34 | Derived Python 2D pagoda movie (`pymovie`) at `high`, pi 1.7.0 + merged adapter | 6/6 in 988 s; 77 steps, 53,665 out tok; 60 s 720p30 MP4 with AAC (mean −23.1 dB); `low` pair (E045) 134 s, 22 s 24 fps | PASS (6/6) | `T34-NOTES.md` |
+
+## In flight
+T32 done (E043-E045: `bl_t3`, `bl_t2`, derived `pymovie`, all at `low` with pi 1.7.0 + merged
+adapter). T33a done (E042: OpenSCAD installed, SolidCraft MCP wired under pi, patch 14 diffs). T33b
+done (E046-E047: `cad_t3`, `cad_sc_t3`, both 18/24 at `low`). T34 done (E048: derived `pymovie` at
+`high`, 6/6 in 988 s). GPU 1 is free; the bench Loom is stopped.
+
+## Queued
+1. **CAD cheap arms (only if the owner asks):** `cad_t1` / `cad_sc_t1` at `low` (cap 2700 s each).
+   The pagoda grader's parity on this machine is inferred from the shared `check_cad.py` functions
+   (`cad_sc_t1` bracket 7/7); no fresh Nimo reference was fetched.
+2. **CAD choice is moot for the run:** T33a installed OpenSCAD and wired SolidCraft, so both
+   `cad_t*` and `cad_sc_t*` are runnable; the owner only picks which arm to run.
+(T21 attribution and T18 prefill chunk size are parked.)
+
+## Parked (new evidence needed)
+Long-context attention and KV tuning, LastLoop KV (capacity), fp8 KV, lower-bit attention weights, drafter work, Q8, stacked-adapter load test, pi Stage 2, the `high` reasoning run, further Loom schedule work.

@@ -1,0 +1,195 @@
+#!/usr/bin/env bash
+# pi runner for the capability arms: one fresh pi session per arm in an isolated dir, then the hidden grader.
+# Method: capability/CAPABILITY.md. Same arms, caps, isolation, graders and run.json fields as
+# capability/run_capability.sh; the model call is pi --provider local --model <id> --print "<prompt>".
+#   MODEL_ID=<pi model id> LABEL=<label> [ARMS="..."] [THINKING=low|medium|high] [PI_TOOLS=...] \
+#   [PI_BIN=<pi binary>] [PI_AGENT_DIR=<pi config dir>] [MODEL_URL=http://127.0.0.1:8196/v1] \
+#   [REVISE=1] [REVISE_THINKING=high] [REVISE_CAP=1800] [REVISE_PROMPT_FILE=<file>] \
+#   bash bench-suite-local/run_pi.sh
+# Sessions stay in the work dir (--session-dir <work>/sessions, --session-id pi-<arm>), so token and
+# tool-call counts come from pi's own JSONL session log. pi's per-turn output limit is the model's
+# maxTokens in the pi agent's models.json; a "length" stop is resumed with "Continue." like dsh's
+# max-tokens.
+# REVISE=1 runs two passes in one session: pass 1 = THINKING (the fast draft), then the work dir is
+# snapshotted to <OUT>/<arm>/pass1 and checked, then pass 2 continues the SAME session with
+# REVISE_THINKING and the fixed revision prompt (REVISE_PROMPT_FILE). <arm>/run.json holds the summed
+# wall/continues/stats plus a pass1/pass2 breakdown; <arm>/pass1/run.json the pass-1 record.
+set -u
+CAP_DIR="$(cd "$(dirname "$0")" && pwd)/capability"; SUITE="$(cd "$CAP_DIR/.." && pwd)"; ROOT="$(cd "$SUITE/.." && pwd)"
+export PATH="$ROOT/tools/bin:$PATH"  # local OpenSCAD 2021.01 wrapper (T33a)
+MODEL_ID="${MODEL_ID:?set MODEL_ID (the id in the pi agent models.json)}"; LABEL="${LABEL:?set LABEL}"
+ALL="cad_t1 cad_sc_t1 bl_t1 gd_t1 bl_fix cad_t2 cad_sc_t2 bl_t2 gd_t2 cad_t3 cad_sc_t3 gd_t3 bl_t3"
+ARMS="${ARMS:-$ALL}"; OUT="${OUT:-$ROOT/bench-runs/capability/$LABEL-$(date +%Y%m%d-%H%M)}"; mkdir -p "$OUT"
+PI_BIN="${PI_BIN:-${PI:-pi}}"; PI_AGENT_DIR="${PI_AGENT_DIR:-}"; PROVIDER="${PROVIDER:-local}"; PY="${PY:-$HOME/.venvs/bench/bin/python}"
+THINKING="${THINKING:-high}"; PI_TOOLS="${PI_TOOLS:-}"; export GODOT="${GODOT:-godot}"
+ISO_BASE="${ISO_BASE:-$HOME/bench-iso}"; MODEL_URL="${MODEL_URL:-http://127.0.0.1:8196/v1}"
+REVISE="${REVISE:-0}"; REVISE_THINKING="${REVISE_THINKING:-high}"; REVISE_CAP="${REVISE_CAP:-1800}"
+REVISE_PROMPT_FILE="${REVISE_PROMPT_FILE:-$SUITE/pi/revise_prompt.txt}"
+log(){ echo "$*" | tee -a "$OUT/progress.log"; }
+cp "$SUITE/pi/models.json" "$OUT/models.json" 2>/dev/null || true
+
+ENV_NOTE="Environment: Linux. On PATH: blender (5.3.0 snap; the briefs target 5.2 LTS), python3, ffmpeg, google-chrome, \
+solidcraft-cli, pi, openscad (OpenSCAD 2021.01, headless STL export). Godot is not installed here. Work in the current folder. System RAM is plentiful \
+(about 120 GB available). An AMD R9700 (20 GB, ROCm/HIP) is available for rendering."
+
+arm_setup(){  # sets prompt, cap, grade
+  local d=$1 a=$2 t; grade=""
+  case $a in
+    cad_t1|cad_sc_t1) t=t1_bracket; cap=2700;;  cad_t2|cad_sc_t2) t=t2_enclosure; cap=7200;;  cad_t3|cad_sc_t3) t=t3_pagoda; cap=10800;;
+    bl_t1) t=t1_spec; cap=2700;; bl_fix) t=fix; cap=3600;; bl_t2) t=t2_generator; cap=7200;; bl_t3) t=t3_shot; cap=10800;;
+    gd_t1) t=t1_controller; cap=2700;; gd_t2) t=t2_game; cap=7200;; gd_t3) t=t3_pagoda; cap=10800;;
+    lighthouse) t=lh_t1; cap=2700;;
+    voxel_novision) t=voxel_novision; cap=2700;;
+    pymovie) t=pymovie; cap=5400;;
+    *) log "unknown arm $a"; return 1;;
+  esac
+  case $a in
+    cad_sc_*) prompt="$ENV_NOTE"$'\n\n'"$(cat "$CAP_DIR/cad/tasks/ENGINE_solidcraft.md")"$'\n\n'"$(cat "$CAP_DIR/cad/tasks/$t.md")"
+              cp "$CAP_DIR/sync_solidcraft-local.sh" "$d/"
+              mkdir -p "$d/.pi"; cp "$SUITE/pi/mcp.json" "$d/.pi/mcp.json"; PI_MCP=1;;
+    cad_*) prompt="$ENV_NOTE"$'\n\n'"$(cat "$CAP_DIR/cad/tasks/$t.md")";;
+    bl_*)  prompt="$ENV_NOTE"$'\n\n'"$(cat "$CAP_DIR/blender/tasks/$t.md")"
+           [ $a = bl_fix ] && blender -b --factory-startup -P "$CAP_DIR/blender/hidden/make_broken.py" -- "$d/broken.blend" >/dev/null 2>&1;;
+    gd_*)  prompt="$ENV_NOTE"$'\n\n'"$(cat "$CAP_DIR/godot/tasks/$t.md")";;
+    # scene arms: the lighthouse brief carries its own ENV_NOTE; voxel gets the same ENV_NOTE and vendor line
+    lighthouse) prompt="$(cat "$CAP_DIR/lighthouse/tasks/$t.md")"
+                mkdir -p "$d/vendor"; cp "$ROOT/benchmarks/quality/vendor/three.module.min.js" "$d/vendor/";;
+    voxel_novision) prompt="$ENV_NOTE"$'\n\n'"The three.js r160 core module is at \`./vendor/three.module.min.js\`, copied into the work dir."$'\n\n'"$(cat "$SUITE/tasks/voxel/prompt_novision.txt")"
+                mkdir -p "$d/vendor"; cp "$ROOT/benchmarks/quality/vendor/three.module.min.js" "$d/vendor/";;
+    # T32 derived task: Python 2D animated pagoda movie with sound (no generative models)
+    pymovie) prompt="$ENV_NOTE"$'\n\n'"$(cat "$SUITE/tasks/pymovie/prompt.txt")";;
+  esac
+  case $a in
+    cad_t1|cad_sc_t1) grade="$PY $CAP_DIR/cad/hidden/check_cad.py bracket";;  cad_t2|cad_sc_t2) grade="$PY $CAP_DIR/cad/hidden/check_cad.py enclosure";;
+    cad_t3|cad_sc_t3) grade="$PY $CAP_DIR/cad/hidden/check_cad.py pagoda";;
+    bl_t1) grade="blender -b --factory-startup -P $CAP_DIR/blender/hidden/check_blender.py -- t1";;
+    bl_t2) grade="blender -b --factory-startup -P $CAP_DIR/blender/hidden/check_blender.py -- t2";;
+    bl_fix) grade="blender -b --factory-startup -P $CAP_DIR/blender/hidden/check_blender.py -- fix";;
+    gd_t1) grade="bash $CAP_DIR/godot/hidden/check_godot.sh controller";; gd_t2) grade="bash $CAP_DIR/godot/hidden/check_godot.sh game";;
+    gd_t3) grade="bash $CAP_DIR/godot/hidden/check_godot.sh pagoda";;
+  esac
+  [ -n "${CAP:-}" ] && cap=$CAP; return 0
+}
+
+pi_call(){  # $1=prompt $2=timeout_s $3=stdout_file [$4=thinking]
+  local args=( --provider "$PROVIDER" --model "$MODEL_ID" ) th="${4:-$THINKING}"
+  [ -n "$th" ] && args+=( --thinking "$th" )
+  [ -n "$PI_TOOLS" ] && args+=( --tools "$PI_TOOLS" )
+  [ -n "$PI_AGENT_DIR" ] && args+=( --agent-dir "$PI_AGENT_DIR" )
+  [ -n "${PI_MCP:-}" ] && args+=( --approve )  # trust the work dir so .pi/mcp.json loads (T33a)
+  args+=( --session-dir "$d/sessions" --session-id "pi-$a" --print "$1" )
+  # Loom /metrics snapshots (owner request 2026-12-02): first call saves metrics_before, every call refreshes metrics_after
+  local murl="${MODEL_URL%/v1}/metrics"
+  [ -f "$d/metrics_before.prom" ] || curl -sf -m5 "$murl" > "$d/metrics_before.prom" 2>/dev/null || true
+  ( cd "$d" && timeout "$2" "$PI_BIN" "${args[@]}" > "$3" 2>> "$d/pi.err" ); local prc=$?
+  curl -sf -m5 "$murl" > "$d/metrics_after.prom" 2>/dev/null || true
+  return $prc
+}
+session_lines(){ cat "$d"/sessions/*.jsonl 2>/dev/null | wc -l; }
+hit_output_cap(){  # $1=first line to consider (so a previous pass's length stop is not re-read)
+  awk -v s="${1:-1}" 'NR>s' "$d"/sessions/*.jsonl 2>/dev/null | grep -q '"stopReason":[[:space:]]*"length"'
+}
+write_run(){  # $1=path $2=pass $3=effort $4=exit $5=wall $6=conts $7=stats $8=start $9=end [$10=extra json]
+  local extra_json=""; [ -n "${10:-}" ] && extra_json=",${10}"
+  printf '{"arm":"%s","label":"%s","pass":%s,"exit":%d,"timed_out":%s,"start":%d,"end":%d,"wall_s":%d,"workdir":"%s","session":"%s","mem_available_mb_at_start":%d,"tools":"%s","continues":%d,"guide":%s,"effort":"%s","model_id":"%s","provider":"%s","stats":%s%s}\n' \
+    "$a" "$LABEL" "$2" "$4" "$([ "$4" = 124 ] && echo true || echo false)" "$8" "$9" "$5" "$d" "pi-$a" "$free_mb" "$tools" "$6" \
+    "$([ "${GUIDE:-0}" = 1 ] && echo true || echo false)" "$3" "$MODEL_ID" "$PROVIDER" "$7" "$extra_json" > "$1"
+}
+score_of(){  # $1=dir -> "passed/total" from its lighthouse_checks.json, or an em dash
+  "$PY" - "$1" <<'PY' 2>/dev/null || printf '—'
+import json, pathlib, sys
+p = pathlib.Path(sys.argv[1]) / "lighthouse_checks.json"
+try:
+    d = json.load(open(p))
+    print(f"{d['passed']}/{d['total']}")
+except Exception:
+    print("—")
+PY
+}
+run_scene_check(){  # $1=dir; scene arms have no hidden grader, the local checker renders the page
+  case $a in
+    lighthouse) "$PY" "$ROOT/bench-suite-local/lighthouse/check_lighthouse.py" "$1" > "$1/lighthouse_checker.log" 2>&1
+      log "   lighthouse checker: $(grep -E '^lighthouse-check:' "$1/lighthouse_checker.log" | tail -1)";;
+    voxel_novision) "$PY" "$ROOT/bench-suite-local/lighthouse/check_lighthouse.py" --generic "$1" > "$1/scene_checker.log" 2>&1
+      log "   scene checker: $(grep -E '^scene-check:' "$1/scene_checker.log" | tail -1)";;
+    pymovie) "$PY" "$ROOT/bench-suite-local/pymovie/check_pymovie.py" "$1" > "$1/pymovie_checker.log" 2>&1
+      log "   pymovie checker: $(grep -E '^pymovie-check:' "$1/pymovie_checker.log" | tail -1)";;
+  esac
+}
+
+curl -sf -m5 "$MODEL_URL/models" >/dev/null || { log "model server $MODEL_URL not reachable"; exit 1; }
+log "=== capability (pi) $LABEL  model: $PROVIDER/$MODEL_ID  thinking: $THINKING  arms: $ARMS  revise: $REVISE"
+for a in $ARMS; do
+  iso="$ISO_BASE/$(head -c 6 /dev/urandom | od -An -tx1 | tr -d ' \n')"; d="$iso/work"; mkdir -p "$d/sessions"
+  arm_setup "$d" "$a" || { rm -rf "$iso"; continue; }
+  [ "${GUIDE:-0}" = 1 ] && { GD="$CAP_DIR/${GUIDE_DIR:-guidance}"; cp "$GD/AGENTS.md" "$d/"; cp -r "$GD/toolkit" "$d/"; }
+  free_mb=$(awk '/MemAvailable/{print int($2/1024)}' /proc/meminfo)
+  tools="pi built-ins"; case $a in cad_sc_*) tools="pi built-ins; solidcraft MCP (solidcraft-cli mcp)";; esac
+  log "=== $a $(date +%T) in $d (cap ${cap}s, MemAvailable ${free_mb} MB)"
+  t0=$(date +%s)
+  if [ "$REVISE" = 1 ]; then
+    # ---- pass 1: fast draft at THINKING
+    s0=$(session_lines)
+    pi_call "$prompt" "$cap" "$d/pi_pass1.out" "$THINKING"; rc=$?
+    conts=0
+    while [ $rc -eq 0 ] && hit_output_cap "$s0" && [ $conts -lt "${MAX_CONTINUES:-5}" ]; do
+      left=$(( cap - ($(date +%s) - t0) )); [ $left -gt 120 ] || break
+      conts=$((conts+1)); log "   $a: max-tokens stop; continuation $conts (${left}s left)"
+      pi_call "Continue." "$left" "$d/pi_pass1_cont_$conts.out" "$THINKING"; rc=$?
+    done
+    t1=$(date +%s); wall1=$((t1-t0))
+    # snapshot pass 1 before pass 2 mutates the work dir
+    rm -rf "$OUT/$a"; mkdir -p "$OUT/$a/pass1"; cp -a "$d/." "$OUT/$a/pass1/"
+    run_scene_check "$OUT/$a/pass1"
+    stats1=$("$PY" "$ROOT/bench-suite-local/pi/pi_pass_stats.py" "$OUT/$a/pass1")
+    write_run "$OUT/$a/pass1/run.json" 1 "$THINKING" "$rc" "$wall1" "$conts" "$stats1" "$t0" "$t1"
+    log "$a pass1 exit $rc wall ${wall1}s"
+    # ---- pass 2: same session continued, revision prompt at REVISE_THINKING
+    t2=$(date +%s); s1=$(session_lines)
+    pi_call "$(cat "$REVISE_PROMPT_FILE")" "$REVISE_CAP" "$d/pi_pass2.out" "$REVISE_THINKING"; rc2=$?
+    conts2=0
+    while [ $rc2 -eq 0 ] && hit_output_cap "$s1" && [ $conts2 -lt "${MAX_CONTINUES:-5}" ]; do
+      left=$(( REVISE_CAP - ($(date +%s) - t2) )); [ $left -gt 120 ] || break
+      conts2=$((conts2+1)); log "   $a: revision max-tokens stop; continuation $conts2 (${left}s left)"
+      pi_call "Continue." "$left" "$d/pi_pass2_cont_$conts2.out" "$REVISE_THINKING"; rc2=$?
+    done
+    t3=$(date +%s); wall2=$((t3-t2))
+    run_scene_check "$d"
+    steps1=$(printf '%s' "$stats1" | "$PY" -c 'import json,sys; print(json.load(sys.stdin)["steps"])')
+    stats2=$("$PY" "$ROOT/bench-suite-local/pi/pi_pass_stats.py" "$d" --skip-steps "$steps1")
+    stats_total=$("$PY" "$ROOT/bench-suite-local/pi/pi_pass_stats.py" "$d")
+    score1=$(score_of "$OUT/$a/pass1"); score2=$(score_of "$d")
+    extra=$(printf '"pass1":{"effort":"%s","exit":%d,"wall_s":%d,"continues":%d,"score":"%s","stats":%s},' \
+                  "$THINKING" "$rc" "$wall1" "$conts" "$score1" "$stats1")
+    extra+=$(printf '"pass2":{"effort":"%s","exit":%d,"wall_s":%d,"continues":%d,"score":"%s","stats":%s},' \
+                  "$REVISE_THINKING" "$rc2" "$wall2" "$conts2" "$score2" "$stats2")
+    extra+=$(printf '"wall_pass1_s":%d,"wall_pass2_s":%d,"score":"%s"' "$wall1" "$wall2" "$score2")
+    write_run "$d/run.json" 2 "$REVISE_THINKING" "$rc2" "$((wall1+wall2))" "$((conts+conts2))" "$stats_total" "$t0" "$t3" "$extra"
+    cp -a "$d/." "$OUT/$a/"
+    log "$a pass2 exit $rc2 wall ${wall2}s (total $((wall1+wall2))s)"
+  else
+    pi_call "$prompt" "$cap" "$d/pi.out"; rc=$?
+    conts=0
+    while [ $rc -eq 0 ] && hit_output_cap 1 && [ $conts -lt "${MAX_CONTINUES:-5}" ]; do
+      left=$(( cap - ($(date +%s) - t0) )); [ $left -gt 120 ] || break
+      conts=$((conts+1))
+      log "   $a: max-tokens stop; continuation $conts (${left}s left)"
+      pi_call "Continue." "$left" "$d/pi_cont_$conts.out"; rc=$?
+    done
+    t1=$(date +%s)
+    printf '{"arm":"%s","label":"%s","exit":%d,"timed_out":%s,"start":%d,"end":%d,"wall_s":%d,"workdir":"%s","session":"%s","mem_available_mb_at_start":%d,"tools":"%s","continues":%d,"guide":%s,"effort":"%s","model_id":"%s","provider":"%s"}\n' \
+      "$a" "$LABEL" $rc $([ $rc = 124 ] && echo true || echo false) $t0 $t1 $((t1-t0)) "$d" "pi-$a" "$free_mb" "$tools" $conts $([ "${GUIDE:-0}" = 1 ] && echo true || echo false) "$THINKING" "$MODEL_ID" "$PROVIDER" > "$d/run.json"
+    log "$a exit $rc wall $((t1-t0))s"
+  fi
+  [ -f "$d/sync_solidcraft.sh" ] && (cd "$d" && bash sync_solidcraft.sh >/dev/null 2>&1)
+  if [ "$REVISE" = 1 ]; then
+    rm -rf "$d"; rmdir "$iso"
+  else
+    rm -rf "$OUT/$a"; mv "$d" "$OUT/$a"; rmdir "$iso"
+  fi
+  if [ -n "$grade" ]; then  # hidden grader, only after the arm is over and moved out of reach
+    $grade "$OUT/$a" > "$OUT/$a/grade.log" 2>&1; log "   grade: $(grep -E 'passed' "$OUT/$a/grade.log" | tail -1)"
+  fi
+  [ "$REVISE" = 1 ] || run_scene_check "$OUT/$a"
+done
+log "=== done $(date +%T)"

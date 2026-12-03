@@ -1,0 +1,34 @@
+[
+  {
+    "id": "cargo-pad",
+    "prompt": "Build a compact nighttime cargo pad. Include an orange service gantry with two legs and a horizontal beam, a silver shuttle parked beside it, a dark grid floor, and four cyan landing beacons. Start with the full pad in view. Add drag-to-orbit and wheel zoom plus a button that resets the camera.",
+    "checks": ["The initial view shows the full pad, orange gantry, silver shuttle, grid floor, and four cyan beacons.", "Orbit and zoom work. The reset button restores the initial view."]
+  },
+  {
+    "id": "gantry-reference",
+    "image": "gantry-reference.png",
+    "prompt": "Recreate the layout in the reference image as a simple interactive 3D scene. Match the two pieces of equipment and the color and position of the three ground markers. Keep the initial camera close to the reference and let me orbit with the mouse.",
+    "checks": ["The orange gantry is on the left and the blue cargo crate is on the right.", "The three front ground markers are red, white, and cyan from left to right.", "The scene starts from a similar elevated angle and the mouse can orbit it."]
+  },
+  {
+    "id": "save-scene",
+    "prompt": "Use the save_scene tool once to save a working interactive Three.js scene to beacon.html. Show a yellow beacon on a square gray platform, animate the beacon rotating about its vertical axis, and let the user orbit the platform. Put the complete standalone HTML in the tool argument.",
+    "tool": {
+      "type": "function",
+      "function": {
+        "name": "save_scene",
+        "description": "Record a scene file for the benchmark. Arguments are captured without invoking a shell.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "filename": {"type": "string", "enum": ["beacon.html"]},
+            "html": {"type": "string"}
+          },
+          "required": ["filename", "html"],
+          "additionalProperties": false
+        }
+      }
+    },
+    "checks": ["The model emits one valid save_scene call with filename beacon.html and complete HTML.", "The platform and the yellow beacon are visible. The beacon rotates and the mouse can orbit the platform."]
+  }
+]

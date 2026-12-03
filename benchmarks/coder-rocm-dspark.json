@@ -1,0 +1,69 @@
+{
+  "model": "inkling-2-mini-3d-coder",
+  "trials": [
+    {
+      "prompt_tokens": 1930,
+      "completion_tokens": 256,
+      "first_token_seconds": 1.177,
+      "stream_decode_tokens_per_second": 72.04,
+      "server_timings": {
+        "cache_n": 36,
+        "prompt_n": 1894,
+        "prompt_ms": 1085.153,
+        "prompt_per_token_ms": 0.572942449841605,
+        "prompt_per_second": 1745.3759976703745,
+        "predicted_n": 256,
+        "predicted_ms": 3578.061,
+        "predicted_per_token_ms": 14.031611764705882,
+        "predicted_per_second": 71.26765027203281,
+        "draft_n": 342,
+        "draft_n_accepted": 141
+      }
+    },
+    {
+      "prompt_tokens": 1930,
+      "completion_tokens": 256,
+      "first_token_seconds": 1.185,
+      "stream_decode_tokens_per_second": 67.51,
+      "server_timings": {
+        "cache_n": 36,
+        "prompt_n": 1894,
+        "prompt_ms": 1089.054,
+        "prompt_per_token_ms": 0.5750021119324182,
+        "prompt_per_second": 1739.1240471087751,
+        "predicted_n": 256,
+        "predicted_ms": 3816.87,
+        "predicted_per_token_ms": 14.968117647058824,
+        "predicted_per_second": 66.80866783516338,
+        "draft_n": 363,
+        "draft_n_accepted": 133
+      }
+    },
+    {
+      "prompt_tokens": 1930,
+      "completion_tokens": 256,
+      "first_token_seconds": 1.184,
+      "stream_decode_tokens_per_second": 67.98,
+      "server_timings": {
+        "cache_n": 36,
+        "prompt_n": 1894,
+        "prompt_ms": 1091.083,
+        "prompt_per_token_ms": 0.5760733896515312,
+        "prompt_per_second": 1735.889936879229,
+        "predicted_n": 256,
+        "predicted_ms": 3790.281,
+        "predicted_per_token_ms": 14.863847058823529,
+        "predicted_per_second": 67.27733379134686,
+        "draft_n": 360,
+        "draft_n_accepted": 134
+      }
+    }
+  ],
+  "median_first_token_seconds": 1.184,
+  "median_stream_decode_tokens_per_second": 67.98,
+  "vision": {
+    "answer": "red blue",
+    "expected": "red, blue",
+    "seconds": 1.878
+  }
+}

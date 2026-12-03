@@ -1,0 +1,33 @@
+{
+  "model": "inkling-2-mini-3d-coder-loom",
+  "trials": [
+    {
+      "prompt_tokens": 1930,
+      "completion_tokens": 256,
+      "first_token_seconds": 0.412,
+      "stream_decode_tokens_per_second": 106.92,
+      "server_timings": {}
+    },
+    {
+      "prompt_tokens": 1930,
+      "completion_tokens": 256,
+      "first_token_seconds": 0.414,
+      "stream_decode_tokens_per_second": 109.28,
+      "server_timings": {}
+    },
+    {
+      "prompt_tokens": 1930,
+      "completion_tokens": 256,
+      "first_token_seconds": 0.415,
+      "stream_decode_tokens_per_second": 109.37,
+      "server_timings": {}
+    }
+  ],
+  "median_first_token_seconds": 0.414,
+  "median_stream_decode_tokens_per_second": 109.28,
+  "vision": {
+    "answer": "red, blue",
+    "expected": "red, blue",
+    "seconds": 0.924
+  }
+}

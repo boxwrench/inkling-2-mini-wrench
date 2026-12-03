@@ -1,0 +1,63 @@
+{
+  "model": "inkling-2-mini-3d-coder",
+  "trials": [
+    {
+      "prompt_tokens": 1930,
+      "completion_tokens": 256,
+      "first_token_seconds": 1.189,
+      "stream_decode_tokens_per_second": 48.83,
+      "server_timings": {
+        "cache_n": 36,
+        "prompt_n": 1894,
+        "prompt_ms": 1086.294,
+        "prompt_per_token_ms": 0.573544878563886,
+        "prompt_per_second": 1743.5427241612306,
+        "predicted_n": 256,
+        "predicted_ms": 5271.444,
+        "predicted_per_token_ms": 20.672329411764707,
+        "predicted_per_second": 48.373842157860345
+      }
+    },
+    {
+      "prompt_tokens": 1930,
+      "completion_tokens": 256,
+      "first_token_seconds": 1.19,
+      "stream_decode_tokens_per_second": 48.78,
+      "server_timings": {
+        "cache_n": 36,
+        "prompt_n": 1894,
+        "prompt_ms": 1085.379,
+        "prompt_per_token_ms": 0.5730617740232312,
+        "prompt_per_second": 1745.0125716454806,
+        "predicted_n": 256,
+        "predicted_ms": 5277.211,
+        "predicted_per_token_ms": 20.694945098039216,
+        "predicted_per_second": 48.32097863814806
+      }
+    },
+    {
+      "prompt_tokens": 1930,
+      "completion_tokens": 256,
+      "first_token_seconds": 1.186,
+      "stream_decode_tokens_per_second": 40.44,
+      "server_timings": {
+        "cache_n": 36,
+        "prompt_n": 1894,
+        "prompt_ms": 1087.729,
+        "prompt_per_token_ms": 0.5743025343189018,
+        "prompt_per_second": 1741.2425337561103,
+        "predicted_n": 256,
+        "predicted_ms": 6355.943,
+        "predicted_per_token_ms": 24.92526666666667,
+        "predicted_per_second": 40.119931849609095
+      }
+    }
+  ],
+  "median_first_token_seconds": 1.189,
+  "median_stream_decode_tokens_per_second": 48.78,
+  "vision": {
+    "answer": "red blue",
+    "expected": "red, blue",
+    "seconds": 4.131
+  }
+}

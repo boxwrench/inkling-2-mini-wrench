@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "solidcraft": {
+      "command": "solidcraft-cli",
+      "args": ["mcp"],
+      "exposure": "direct"
+    }
+  }
+}

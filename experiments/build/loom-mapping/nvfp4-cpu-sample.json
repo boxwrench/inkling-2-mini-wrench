@@ -1,0 +1,66 @@
+{
+  "model.llm.layers.0.mlp.experts.w13_weight": {
+    "shape": [
+      8,
+      32,
+      2304
+    ],
+    "relative_rmse": 0.07879876345396042
+  },
+  "model.llm.layers.0.mlp.experts.w2_weight": {
+    "shape": [
+      8,
+      32,
+      1152
+    ],
+    "relative_rmse": 0.05815805122256279
+  },
+  "model.llm.layers.1.mlp.experts.w13_weight": {
+    "shape": [
+      8,
+      32,
+      2304
+    ],
+    "relative_rmse": 0.07827790826559067
+  },
+  "model.llm.layers.1.mlp.experts.w2_weight": {
+    "shape": [
+      8,
+      32,
+      1152
+    ],
+    "relative_rmse": 0.05680658668279648
+  },
+  "model.llm.layers.10.mlp.experts.w13_weight": {
+    "shape": [
+      8,
+      32,
+      2304
+    ],
+    "relative_rmse": 0.08157707750797272
+  },
+  "model.llm.layers.10.mlp.experts.w2_weight": {
+    "shape": [
+      8,
+      32,
+      1152
+    ],
+    "relative_rmse": 0.05730285122990608
+  },
+  "model.llm.layers.11.mlp.experts.w13_weight": {
+    "shape": [
+      8,
+      32,
+      2304
+    ],
+    "relative_rmse": 0.08196014165878296
+  },
+  "model.llm.layers.11.mlp.experts.w2_weight": {
+    "shape": [
+      8,
+      32,
+      1152
+    ],
+    "relative_rmse": 0.056656576693058014
+  }
+}

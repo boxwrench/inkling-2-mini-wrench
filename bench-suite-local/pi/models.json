@@ -1,0 +1,23 @@
+{
+  "$schema": "https://pi.dev/schemas/models.schema.json",
+  "providers": {
+    "local": {
+      "baseUrl": "http://127.0.0.1:18495/v1",
+      "api": "openai-completions",
+      "apiKey": "dummy",
+      "compat": { "supportsDeveloperRole": false },
+      "models": [
+        {
+          "id": "inkling-2-mini-3d-coder-loom",
+          "name": "Inkling 2 Mini 3D Coder (Loom bench, pi 1.7.0)",
+          "contextWindow": 131072,
+          "maxTokens": 32768,
+          "input": ["text"],
+          "reasoning": true,
+          "thinkingLevelMap": { "low": "low", "medium": "medium", "high": "high" },
+          "samplingParams": { "temperature": 1.0 }
+        }
+      ]
+    }
+  }
+}

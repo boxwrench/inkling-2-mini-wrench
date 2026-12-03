@@ -1,0 +1,15 @@
+file:///home/boxwrench/.nvm/versions/node/v24.19.0/lib/node_modules/@deepseek-ai/dsh/node_modules/@deepseek-ai/dsh-app-boot/lib/index.js:3532
+		throw new Error(`${binName}: failed to read overlay ${file}: ${String(error)}`);
+		      ^
+
+Error: dsh: failed to read overlay /home/boxwrench/models/inkling-2-mini-3d-coder/low.cordis.yml: Error: ENOENT: no such file or directory, open '/home/boxwrench/models/inkling-2-mini-3d-coder/low.cordis.yml'
+    at loadOverlayPatches (file:///home/boxwrench/.nvm/versions/node/v24.19.0/lib/node_modules/@deepseek-ai/dsh/node_modules/@deepseek-ai/dsh-app-boot/lib/index.js:3532:9)
+    at file:///home/boxwrench/.nvm/versions/node/v24.19.0/lib/node_modules/@deepseek-ai/dsh/lib/profile-boot-BZ2ZjNWi.js:214:42
+    at Array.flatMap (<anonymous>)
+    at composeProfile (file:///home/boxwrench/.nvm/versions/node/v24.19.0/lib/node_modules/@deepseek-ai/dsh/lib/profile-boot-BZ2ZjNWi.js:214:24)
+    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+    at async runProfile (file:///home/boxwrench/.nvm/versions/node/v24.19.0/lib/node_modules/@deepseek-ai/dsh/lib/profile-boot-BZ2ZjNWi.js:241:20)
+    at async runCli (file:///home/boxwrench/.nvm/versions/node/v24.19.0/lib/node_modules/@deepseek-ai/dsh/lib/bin.js:215:5)
+    at async file:///home/boxwrench/.nvm/versions/node/v24.19.0/lib/node_modules/@deepseek-ai/dsh/lib/bin.js:252:23
+
+Node.js v24.19.0

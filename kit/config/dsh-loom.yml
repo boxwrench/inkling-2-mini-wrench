@@ -1,0 +1,30 @@
+# kit snapshot of experiments/dsh-loom.yml (2026-12-02). Do not edit the copy; edit the original.
+- id: llm-pi-ai
+  config:
+    providers:
+      inkling-local:
+        displayName: Inkling on Loom
+        api: openai-completions
+        baseURL: http://127.0.0.1:8094/v1
+        apiKeyEnv: INKLING_DSH_API_KEY
+        compat:
+          supportsStore: false
+          supportsDeveloperRole: false
+          supportsReasoningEffort: true
+          maxTokensField: max_tokens
+        models:
+          - id: inkling-2-mini-3d-coder-loom
+            name: Inkling 2 Mini 3D Coder (Loom)
+            contextWindow: 131072
+            maxTokens: 16384
+            input: [text, image]
+            reasoningEfforts:
+              low: low
+              medium: medium
+              high: high
+
+- id: agent-default-model
+  config:
+    provider: inkling-local
+    model: inkling-2-mini-3d-coder-loom
+    reasoningEffort: low

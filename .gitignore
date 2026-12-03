@@ -1,0 +1,61 @@
+# Wrench: a custom-build workflow for Inkling 2 Mini
+# Local tracking set. First commit authorised by the owner 2026-12-02; still no remote.
+# Per REPO-PROPOSAL.md, plus: experiments/sources/ (nested upstream git repos),
+# experiments/assets/loom-base/model/ (fetched base package), tmp/.
+
+# model weights and BF16 source
+*.gguf
+*.safetensors
+*.gguf.header
+experiments/assets/ccore-bf16/
+mmproj-*.gguf
+draft/
+
+# venvs, runtimes, builds, node
+runtime/
+experiments/assets/loom-base/venv/
+experiments/assets/loom-base/model/
+experiments/build/llama-cpu/
+experiments/build/llama-rocm/
+tools/pi-1.7.0/node_modules/
+
+# vendored upstream sources (nested git repositories; referenced by pinned revision)
+experiments/sources/
+
+# caches
+.cache/
+__pycache__/
+*.pyc
+
+# run outputs and scratch
+benchmarks/results/*
+!benchmarks/results/loom-coder-dspark-final-quality/
+benchmarks/results/loom-coder-dspark-final-quality/*
+!benchmarks/results/loom-coder-dspark-final-quality/cargo-pad.html
+!benchmarks/results/loom-coder-dspark-final-quality/cargo-pad-preview.png
+!benchmarks/results/loom-coder-dspark-final-quality/save-scene.html
+!benchmarks/results/loom-coder-dspark-final-quality/save-scene-preview.png
+!benchmarks/results/loom-coder-dspark-markers.json
+!benchmarks/results/loom-coder-vision-16k/
+benchmarks/results/loom-coder-vision-16k/*
+!benchmarks/results/loom-coder-vision-16k/gantry-reference.html
+!benchmarks/results/loom-coder-vision-16k/gantry-reference-preview.png
+!benchmarks/results/loom-rt/
+benchmarks/results/loom-rt/*
+!benchmarks/results/loom-rt/S1-depth1-confirm.json
+!benchmarks/results/loom-rt/T6/
+benchmarks/results/loom-rt/T6/*
+!benchmarks/results/loom-rt/T6/speed-30gib.json
+bench-runs/
+harness-workspace/
+tmp/
+*.log
+
+# the owner's bench suite and hidden graders are not ours to redistribute: our changes to the suite
+# live in bench-suite-local.patch and bench-suite-local/; get bench-suite/ from the owner
+bench-suite/
+**/hidden/
+
+# downloaded tool bundles (OpenSCAD AppImage and its extracted tree, wrapper script)
+tools/openscad/
+tools/bin/

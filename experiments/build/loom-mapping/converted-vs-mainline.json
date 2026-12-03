@@ -1,0 +1,34 @@
+{
+  "reference": {
+    "architecture": "inkling2_loop",
+    "block_count": 24,
+    "tensors": 744,
+    "types": {
+      "Q8_0": 154,
+      "F32": 518,
+      "BF16": 32,
+      "NVFP4": 40
+    }
+  },
+  "candidate": {
+    "architecture": "inkling2_loop",
+    "block_count": 24,
+    "tensors": 744,
+    "types": {
+      "F32": 518,
+      "Q8_0": 154,
+      "BF16": 32,
+      "NVFP4": 40
+    }
+  },
+  "shared_tensors": 744,
+  "missing_in_candidate": [],
+  "extra_in_candidate": [],
+  "shape_mismatches": {},
+  "reference_to_candidate_types": {
+    "BF16 -> BF16": 32,
+    "F32 -> F32": 518,
+    "NVFP4 -> NVFP4": 40,
+    "Q8_0 -> Q8_0": 154
+  }
+}

@@ -1,0 +1,181 @@
+diff --git a/src/models/inkling2-loop.cpp b/src/models/inkling2-loop.cpp
+index 6d6732f..e3b3093 100644
+--- a/src/models/inkling2-loop.cpp
++++ b/src/models/inkling2-loop.cpp
+@@ -1,7 +1,53 @@
+ #include "models.h"
+ 
++#include <cstdlib>
++#include <cstring>
++
++namespace {
++
++// INKLING_LOOPCD=off|adaptive|fixed, unset keeps the baseline inference unchanged
++int get_loopcd_mode() {
++    const char * env = std::getenv("INKLING_LOOPCD");
++    if (env && env[0]) {
++        if (std::strcmp(env, "fixed") == 0)   return 1;
++        if (std::strcmp(env, "adaptive") == 0) return 2;
++    }
++    return 0;
++}
++
++// LoopCD-Logits: guided = final + w*(final - reference), w = 0.5 for fixed and
++// 0.5*(1 - top-two probability margin of the final distribution) for adaptive
++ggml_tensor * loopcd_combine(ggml_context * ctx, ggml_tensor * final, ggml_tensor * reference, int mode) {
++    if (mode == 1) {
++        return ggml_add(ctx, final, ggml_scale(ctx, ggml_sub(ctx, final, reference), 0.5f));
++    }
++
++    ggml_tensor * probs = ggml_soft_max(ctx, final);
++    ggml_tensor * top   = ggml_top_k(ctx, probs, 2);
++    ggml_tensor * vals  = ggml_reshape_2d(ctx,
++            ggml_get_rows(ctx, ggml_reshape_3d(ctx, probs, 1, probs->ne[0], probs->ne[1]), top),
++            top->ne[0], top->ne[1]);
++
++    const int64_t n = vals->ne[1];
++    ggml_tensor * v0 = ggml_view_2d(ctx, vals, 1, n, vals->nb[1], 0);
++    ggml_tensor * v1 = ggml_view_2d(ctx, vals, 1, n, vals->nb[1], ggml_element_size(vals));
++
++    ggml_tensor * margin = ggml_abs(ctx, ggml_sub(ctx, v0, v1));
++    ggml_tensor * weight = ggml_scale_bias(ctx, margin, -0.5f, 0.5f);
++
++    return ggml_add(ctx, final, ggml_mul(ctx, ggml_sub(ctx, final, reference), weight));
++}
++
++} // namespace
++
+ int llama_model_inkling2_loop::layer_phys(int il) const {
+-    return il < n_phys ? il : core_start + (il - n_phys) % (core_end - core_start);
++    if (il < n_phys) {
++        return il;
++    }
++    if (loopcd_aux_base > 0 && il >= loopcd_aux_base) {
++        return core_end + (il - loopcd_aux_base);
++    }
++    return core_start + (il - n_phys) % (core_end - core_start);
+ }
+ 
+ void llama_model_inkling2_loop::load_arch_hparams(llama_model_loader & ml) {
+@@ -21,7 +67,19 @@ void llama_model_inkling2_loop::load_arch_hparams(llama_model_loader & ml) {
+         throw std::runtime_error(format("inkling2_loop: invalid loop core [%u, %u) with block size %u, %u passes or gate rank %u for %d layers",
+                 core_start, core_end, block, n_passes, gate_rank, n_phys));
+     }
+-    const size_t n_slot = n_phys + (size_t) (n_passes - 1)*(core_end - core_start);
++    const size_t n_slot_main = n_phys + (size_t) (n_passes - 1)*(core_end - core_start);
++    n_layer_main = (int) n_slot_main;
++
++    loopcd_mode = get_loopcd_mode();
++    size_t n_slot = n_slot_main;
++    if (loopcd_mode != 0 && n_passes > 1) {
++        // the reference pass reruns the post-loop layers on its own cache slots
++        loopcd_aux_base = (int) n_slot_main;
++        n_slot += (size_t) (n_phys - core_end);
++    } else {
++        loopcd_aux_base = 0;
++    }
++
+     if (n_slot > LLAMA_MAX_LAYERS) {
+         throw std::runtime_error(format("inkling2_loop: %zu cache slots exceed the maximum of %d", n_slot, LLAMA_MAX_LAYERS));
+     }
+@@ -92,6 +150,11 @@ llama_model_inkling2_loop::graph::graph(const llm_graph_params & params) : llama
+     // every pass starts from the prelude output
+     auto * prelude = cur;
+     const auto prelude_blocks = blocks;
++
++    // LoopCD keeps the first pass to compare against the final pass
++    ggml_tensor * pass_ref_cur = nullptr;
++    std::vector<ggml_tensor *> pass_ref_blocks;
++
+     for (uint32_t pass = 0; pass < m.n_passes; ++pass) {
+         // the bank of the previous pass: its blocks after the first core block, and its output
+         std::vector<ggml_tensor *> bank;
+@@ -112,12 +175,39 @@ llama_model_inkling2_loop::graph::graph(const llm_graph_params & params) : llama
+             const auto & loop = m.loop_layers[ip - start];
+             cur = build_layer(il, ip, cur, blocks, mix(bank, bank_out, loop.msg_query), &loop);
+         }
++        if (pass == 0 && m.loopcd_mode != 0 && m.n_passes > 1) {
++            pass_ref_cur = cur;
++            pass_ref_blocks = blocks;
++        }
+     }
+ 
+     for (int il = end; il < m.n_phys; ++il) {
+         res->t_layer_inp[visit++] = cur;
+         cur = build_layer(il, il, cur, blocks);
+     }
+-    GGML_ASSERT(visit == n_layer);
+-    build_output(cur, blocks);
++    GGML_ASSERT(visit == m.n_layer_main);
++    build_output(cur, blocks, m.n_layer_main);
++
++    if (m.loopcd_mode != 0 && pass_ref_cur != nullptr) {
++        ggml_tensor * logits_final = res->t_logits;
++        ggml_tensor * embd_save   = res->t_embd;
++        ggml_tensor * tap_save    = res->t_layer_inp[m.n_layer_main];
++
++        // the reference pass reruns the real post-loop layers on its own cache slots
++        ggml_tensor * ref_cur = pass_ref_cur;
++        std::vector<ggml_tensor *> ref_blocks = pass_ref_blocks;
++        for (int ip = end; ip < m.n_phys; ++ip) {
++            ref_cur = build_layer(m.loopcd_aux_base + (ip - end), ip, ref_cur, ref_blocks);
++        }
++        build_output(ref_cur, ref_blocks, m.n_layer_main);
++        ggml_tensor * logits_ref = res->t_logits;
++
++        // the DSpark taps and the normalized embedding stay the final pass ones
++        res->t_embd = embd_save;
++        res->t_layer_inp[m.n_layer_main] = tap_save;
++
++        ggml_tensor * guided = loopcd_combine(ctx0, logits_final, logits_ref, m.loopcd_mode);
++        cb(guided, "result_output", -1);
++        res->t_logits = guided;
++    }
+ }
+diff --git a/src/models/inkling2.cpp b/src/models/inkling2.cpp
+index 87cb21a..4984afb 100644
+--- a/src/models/inkling2.cpp
++++ b/src/models/inkling2.cpp
+@@ -437,12 +437,12 @@ ggml_tensor * llama_model_inkling2::graph::build_layer(int il, int ip, ggml_tens
+     return cur;
+ }
+ 
+-void llama_model_inkling2::graph::build_output(ggml_tensor * cur, const std::vector<ggml_tensor *> & blocks) {
++void llama_model_inkling2::graph::build_output(ggml_tensor * cur, const std::vector<ggml_tensor *> & blocks, int tap_il) {
+     cur = ggml_reshape_2d(ctx0, mix(blocks, cur, model.output_res_query), n_embd, n_tokens);
+     cur = build_norm(cur, model.output_norm, nullptr, LLM_NORM_RMS, -1);
+ 
+     // DSpark target features: the last one is the final norm output of every token
+-    res->t_layer_inp[n_layer] = cur;
++    res->t_layer_inp[tap_il < 0 ? (int) n_layer : tap_il] = cur;
+ 
+     if (inp_out_ids) {
+         cur = ggml_get_rows(ctx0, cur, inp_out_ids);
+diff --git a/src/models/models.h b/src/models/models.h
+index 893e742..a939686 100644
+--- a/src/models/models.h
++++ b/src/models/models.h
+@@ -2693,7 +2693,8 @@ struct llama_model_inkling2 : public llama_model_base {
+         // cache slot il of physical layer ip; messages [LOOP_CTRL_COUNT, n_embd, n_tokens] are mixed into its inputs
+         ggml_tensor * build_layer(int il, int ip, ggml_tensor * cur, std::vector<ggml_tensor *> & blocks,
+                 ggml_tensor * messages = nullptr, const loop_layer * loop = nullptr);
+-        void build_output(ggml_tensor * cur, const std::vector<ggml_tensor *> & blocks);
++        // tap_il is the DSpark tap of the final norm output, or -1 for the last physical layer
++        void build_output(ggml_tensor * cur, const std::vector<ggml_tensor *> & blocks, int tap_il = -1);
+ 
+         llm_graph_input_mem_hybrid_iswa_rel * inp  = nullptr;
+         llm_graph_input_rs                  * recr = nullptr;
+@@ -2728,6 +2729,13 @@ struct llama_model_inkling2_loop : public llama_model_inkling2 {
+     uint32_t gate_rank  = 0;
+     bool     varying    = false; // trained for a varying number of passes
+ 
++    // LoopCD-Logits: 0 = off, 1 = fixed, 2 = adaptive
++    int      loopcd_mode     = 0;
++    // first cache slot of the auxiliary reference pass, 0 when LoopCD is off
++    int      loopcd_aux_base = 0;
++    // cache slots of the main graph, the DSpark taps end at this index
++    int      n_layer_main    = 0;
++
+     // indexed by physical layer - core_start
+     std::vector<loop_layer> loop_layers;
+ 

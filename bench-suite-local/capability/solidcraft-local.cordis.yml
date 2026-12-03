@@ -1,0 +1,9 @@
+# dsh overlay: SolidCraft CAD over MCP, local solidcraft-cli (no ssh hop).
+- insert:
+    - id: mcp-solidcraft
+      name: '@deepseek-ai/dsh-mcp-client'
+      config:
+        serverName: solidcraft
+        transport: stdio
+        command: /home/boxwrench/.local/bin/solidcraft-cli
+        args: ['mcp']

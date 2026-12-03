@@ -1,0 +1,134 @@
+# Wrench: a custom-build workflow for Inkling 2 Mini
+
+The owner's build is **Inkling 2 Mini Wrenched**.
+
+Unofficial build. Based on Inkling 2 Mini by Thinking Machines Lab, the CCORE Inkling 2 Mini 3D
+Coder fine-tune and the harness-hub pi adapter.
+
+Not affiliated with or endorsed by Thinking Machines Lab, AMD or CCORE.
+
+This folder is a working setup for running a customised **Inkling 2 Mini** on a local **AMD Loom**
+server, optionally stacked with the **pi LoRA**, and for proving it works with a small bench. It is
+not a product: it is the scripts, Loom cards, one patch and the measured notes from one machine.
+
+**Who it is for:** someone with a supported AMD GPU (an RDNA4 Radeon AI PRO R9700 here) and ROCm
+who wants to serve their own Inkling 2 Mini flavour and drive it from DSH or pi.
+
+**The recipe in one paragraph:** get your flavour as **BF16 weights** (check with
+`kit/scripts/check-flavour.py <owner/repo>` first; quantised-only releases cannot be converted), convert it to the 24-layer Loom NVFP4 GGUF
+(`experiments/convert-loom-bf16.py`), optionally merge the pi adapter
+(`experiments/convert-loom-bf16-pi.py`), write a Loom card, launch with
+`experiments/run-loom-coder.sh` (`INKLING_LOOM_CONTEXT=128k-sampler`, `INKLING_LOOM_MEMORY=30gib`),
+point DSH or pi at `http://127.0.0.1:8094/v1`, then run `kit/bench/check-install.sh`. The full
+workflow with every command is [kit/README.md](kit/README.md); the licence provenance is
+[PROVENANCE.md](PROVENANCE.md).
+
+## Rendered scenes
+
+| Scene | Preview | Generated HTML |
+| --- | --- | --- |
+| Gantry rebuilt from a [reference image](benchmarks/quality/gantry-reference.png) | [PNG](benchmarks/results/loom-coder-vision-16k/gantry-reference-preview.png) | [HTML](benchmarks/results/loom-coder-vision-16k/gantry-reference.html) |
+| Cargo pad from a text prompt | [PNG](benchmarks/results/loom-coder-dspark-final-quality/cargo-pad-preview.png) | [HTML](benchmarks/results/loom-coder-dspark-final-quality/cargo-pad.html) |
+| Beacon saved through a tool call | [PNG](benchmarks/results/loom-coder-dspark-final-quality/save-scene-preview.png) | [HTML](benchmarks/results/loom-coder-dspark-final-quality/save-scene.html) |
+
+To interact with the scenes, run this from the project folder and open the [gantry in your browser](http://127.0.0.1:8097/loom-coder-vision-16k/gantry-reference.html).
+
+```bash
+python3 -m http.server 8097 --bind 127.0.0.1 --directory benchmarks/results
+```
+
+## Local endpoint
+
+| Runtime | API base URL | Model ID | State |
+| --- | --- | --- | --- |
+| Loom + DSpark (production) | `http://127.0.0.1:8094/v1` | `inkling-2-mini-3d-coder-loom` | Persistent user unit `inkling-loom-coder.service`, GPU 0 |
+| llama.cpp ROCm + DSpark (fallback) | `http://127.0.0.1:8093/v1` | `inkling-2-mini-3d-coder` | Stopped; start with `./run-rocm.sh`; DSH config `dsh-inkling-q4-fallback.yml` |
+
+Production runs the `128k-sampler` card (`model-rdna4-markers-128k-sampler.json`) with a 131,072-token
+context, DSpark depth 1, and `INKLING_LOOM_MEMORY=30gib`. DSH Web uses [dsh-inkling.yml](dsh-inkling.yml),
+which points at this endpoint with `contextWindow` 131072, `maxTokens` 16384, and text and image input.
+The earlier Q4 llama.cpp fallback (`dsh-inkling-q4-fallback.yml`, `run-rocm.sh`, port 8093) is stopped.
+[Launcher](experiments/run-loom-coder.sh) · [Ledger](LOOM-LEDGER.md) · [Kit](kit/README.md)
+
+## What we measured
+
+Every row is a single run on the one machine below unless it says otherwise; raw files are under
+`benchmarks/results/loom-rt/` and every run has an `E###` entry in [LOOM-LEDGER.md](LOOM-LEDGER.md).
+
+| Question | Result | Source |
+| --- | --- | --- |
+| Decode ceilings (bandwidth 603 GB/s) | 2K depth 1: ceiling 175 tok/s vs 117.1 measured; 32K: 151 vs 82.4; 120K: ~105 vs 54.2 | [ROOFLINE.md](ROOFLINE.md) |
+| Production matched speed (1,930 in / 256 out) | 110.1 tok/s, TTFT 0.414 s (E013); 109.36 tok/s, 0.412 s with 30 GiB (E017) | [Ledger](LOOM-LEDGER.md) |
+| Sampler patch under sampling | +12.6-15.7% sampled decode; greedy text and sampled streams identical (E026) | [T14-NOTES.md](T14-NOTES.md) |
+| Coder vs Paiton (w3, `low`) | Paiton 160.4 tok/s vs Coder 110.1; lighthouse 8/8 in 149 s vs 304 s; `bl_fix` fails 1/2 on both | [T16-NOTES.md](T16-NOTES.md) |
+| DSH vs pi (stacked Coder, `low`) | lighthouse 8/8 in 830 s (DSH) vs 147 s (pi); voxel 6/7 in 108 s vs 67 s | [T27-NOTES.md](T27-NOTES.md) |
+| pi 1.7.0 at `high`, 32K output; voxel pagoda at `high`; two-pass workflow | _placeholder — fill in from T28-NOTES.md and T29-NOTES.md_ | T28/T29 |
+
+## Tested on
+
+- **GPU:** one Radeon AI PRO R9700 (32 GB, gfx1201 / RDNA4), ROCm, hrx-loom 0.2.0.
+- **Model:** `ccore/Inkling-2-Mini-3D-Coder` (Apache-2.0), the 3D Coder flavour.
+- **Adapter:** `harness-hub/Inkling-2-Mini-pi-adapted` (r=32, alpha=64), trained on the base model.
+- **Not tested:** other GPUs, other Inkling flavours, other adapters. The RDNA4 attention port and
+  the sampler patch are gfx12-specific. Numbers here are not a promise for another machine.
+
+## Benchmark
+
+Each endpoint ran on one Radeon AI PRO R9700. The rows below use the E010 matched shape of 1,930 prompt
+tokens and 256 generated tokens per run. The card for each row is named in its label.
+
+| Configuration | Decode | Time to first token | Source |
+| --- | ---: | ---: | --- |
+| llama.cpp ROCm Q4_K_M + DSpark depth 2 (previous setup, now the fallback) | 71.07 tok/s | 1.174 s | [Result](benchmarks/coder-rocm-dspark-depth2.json) |
+| Loom + DSpark depth 1, earlier run | 109.28 tok/s | 0.414 s | [Result](benchmarks/results/loom-coder-dspark-markers.json) |
+| Loom + DSpark depth 1, E010 median of three | 108.88 tok/s | 0.417 s | [E010](LOOM-LEDGER.md) · [Raw](benchmarks/results/loom-rt/S1-depth1-confirm.json) |
+| Loom 128K card, depth 1 (E013) | 110.1 tok/s | 0.414 s | [E013](LOOM-LEDGER.md) |
+| Loom 128K card, 30 GiB budget (E017) | 109.36 tok/s | 0.412 s | [E017](LOOM-LEDGER.md) · [Speed](benchmarks/results/loom-rt/T6/speed-30gib.json) |
+
+Sampled decode uses the production sampling settings (temperature 1.0, top-p 0.95, top-k 20, seeds 1-3,
+256 tokens, median of three, 32K card, GPU 1). Sampling alone costs about 13-15% of decode speed (E016).
+The chunk pre-selection sampler patch (E026) recovers it, with greedy text identical and sampled streams
+identical at both depths:
+
+| Depth | Prompt | Unpatched tok/s | Sampler patch tok/s | Ratio |
+| :---: | --- | ---: | ---: | ---: |
+| 0 | Code | 85.93 | 99.02 | 1.152x |
+| 0 | Prose | 86.31 | 99.90 | 1.157x |
+| 1 | Code | 98.73 | 111.14 | 1.126x |
+| 1 | Prose | 104.95 | 118.36 | 1.128x |
+
+[E026](LOOM-LEDGER.md) · [Notes](T14-NOTES.md)
+
+For future changes, start with one matched speed comparison and one representative scene, and add checks
+only when they could change the choice of runtime or settings. [Benchmark workflow](RADIANCE-PLAN.md#benchmark-workflow)
+
+## Operating notes
+
+- **Production status and control:** `systemctl --user status inkling-loom-coder.service`. Restart with
+  `systemctl --user restart inkling-loom-coder.service` and stop with `systemctl --user stop
+  inkling-loom-coder.service`. The unit runs `experiments/run-loom-coder.sh` on GPU 0, port 8094. To
+  check the endpoint, query `http://127.0.0.1:8094/v1/models`, which should report 131072.
+- **Launcher:** `INKLING_LOOM_DEVICE` is required. `INKLING_LOOM_CONTEXT` selects `32k`, `64k`, `128k`,
+  `sampler`, `128k-sampler` (the default) or `128k-sampler-pi`. `INKLING_LOOM_MEMORY` defaults to `28gib`;
+  production sets `30gib`.
+- **Verify an install:** `bash kit/bench/check-install.sh` (quick) or `--full` (adds the lighthouse arm).
+- **Open DSH:** run `./open-dsh.sh` from the project folder. It starts the `inkling-dsh-web.service` user
+  unit if it is not running, then opens the DSH Web sign-in link from its log.
+- **Benchmarks:** the plan and its stages are in [BENCH-PLAN.md](BENCH-PLAN.md). Every run is recorded in
+  [LOOM-LEDGER.md](LOOM-LEDGER.md), with raw files under `benchmarks/results/loom-rt/`.
+- **GPUs:** GPU 0 is the daily driver and runs production. GPU 1 is the bench GPU. Check GPU 1 is under
+  2 GiB used before a run, and never use GPU 0 or port 8094 for benchmarks ([BENCH-PLAN.md](BENCH-PLAN.md)).
+
+## Known limits
+
+- One conversation at a time (`rows: 1`); an unrelated large request can crowd out a retained checkpoint.
+- Context is capped at 131,072. With the 28 GiB default, an unrelated ~120K request after a retained 120K
+  checkpoint returned `RESOURCE_EXHAUSTED` (503); `INKLING_LOOM_MEMORY=30gib` removes it (E017).
+- Prefix reuse works in 2,048-token blocks. A one-line edit to an early system prompt invalidates the
+  whole cache; treat a compaction or prompt change as a cold request.
+- The `bl_fix` arm failed on both the Coder and Paiton; the Coder's retries ended at about 303 s and the
+  cause was not reproduced (E023, E027, E028). Production `maxTokens` 16,384 keeps a step near 150 s.
+- The pi adapter was trained on `thinkingmachines/Inkling-2-Mini`, not on this fine-tune. The merge is
+  shape-exact; its benefit on a fine-tune is measured, not assumed.
+- Image input is supported and passed the red/blue probe and one 40K mixed text+image prompt; the web UI
+  image upload is untested.

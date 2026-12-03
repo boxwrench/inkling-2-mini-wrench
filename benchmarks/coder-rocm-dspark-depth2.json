@@ -1,0 +1,69 @@
+{
+  "model": "inkling-2-mini-3d-coder",
+  "trials": [
+    {
+      "prompt_tokens": 1930,
+      "completion_tokens": 256,
+      "first_token_seconds": 1.174,
+      "stream_decode_tokens_per_second": 73.56,
+      "server_timings": {
+        "cache_n": 36,
+        "prompt_n": 1894,
+        "prompt_ms": 1083.935,
+        "prompt_per_token_ms": 0.5722993664202746,
+        "prompt_per_second": 1747.337248082219,
+        "predicted_n": 256,
+        "predicted_ms": 3500.524,
+        "predicted_per_token_ms": 13.727545098039215,
+        "predicted_per_second": 72.84623673484313,
+        "draft_n": 252,
+        "draft_n_accepted": 128
+      }
+    },
+    {
+      "prompt_tokens": 1930,
+      "completion_tokens": 256,
+      "first_token_seconds": 1.179,
+      "stream_decode_tokens_per_second": 55.19,
+      "server_timings": {
+        "cache_n": 36,
+        "prompt_n": 1894,
+        "prompt_ms": 1085.383,
+        "prompt_per_token_ms": 0.5730638859556494,
+        "prompt_per_second": 1745.0061406895077,
+        "predicted_n": 256,
+        "predicted_ms": 4656.196,
+        "predicted_per_token_ms": 18.259592156862745,
+        "predicted_per_second": 54.76573580665419,
+        "draft_n": 260,
+        "draft_n_accepted": 124
+      }
+    },
+    {
+      "prompt_tokens": 1930,
+      "completion_tokens": 256,
+      "first_token_seconds": 1.174,
+      "stream_decode_tokens_per_second": 71.07,
+      "server_timings": {
+        "cache_n": 36,
+        "prompt_n": 1894,
+        "prompt_ms": 1085.026,
+        "prompt_per_token_ms": 0.5728753959873284,
+        "prompt_per_second": 1745.5802902418927,
+        "predicted_n": 256,
+        "predicted_ms": 3623.831,
+        "predicted_per_token_ms": 14.211101960784314,
+        "predicted_per_second": 70.36751989814094,
+        "draft_n": 260,
+        "draft_n_accepted": 124
+      }
+    }
+  ],
+  "median_first_token_seconds": 1.174,
+  "median_stream_decode_tokens_per_second": 71.07,
+  "vision": {
+    "answer": "red blue",
+    "expected": "red, blue",
+    "seconds": 1.99
+  }
+}

@@ -1,0 +1,81 @@
+{
+  "reference": {
+    "architecture": "inkling2_loop",
+    "block_count": 24,
+    "tensors": 744,
+    "types": {
+      "Q8_0": 154,
+      "F32": 518,
+      "BF16": 32,
+      "NVFP4": 40
+    }
+  },
+  "candidate": {
+    "architecture": "inkling2_loop",
+    "block_count": 24,
+    "tensors": 704,
+    "types": {
+      "Q6_K": 13,
+      "F32": 478,
+      "Q4_K": 189,
+      "Q8_0": 12,
+      "Q5_0": 12
+    }
+  },
+  "shared_tensors": 704,
+  "missing_in_candidate": [
+    "blk.0.ffn_down_exps.scale",
+    "blk.0.ffn_gate_up_exps.scale",
+    "blk.1.ffn_down_exps.scale",
+    "blk.1.ffn_gate_up_exps.scale",
+    "blk.10.ffn_down_exps.scale",
+    "blk.10.ffn_gate_up_exps.scale",
+    "blk.11.ffn_down_exps.scale",
+    "blk.11.ffn_gate_up_exps.scale",
+    "blk.12.ffn_down_exps.scale",
+    "blk.12.ffn_gate_up_exps.scale",
+    "blk.13.ffn_down_exps.scale",
+    "blk.13.ffn_gate_up_exps.scale",
+    "blk.14.ffn_down_exps.scale",
+    "blk.14.ffn_gate_up_exps.scale",
+    "blk.15.ffn_down_exps.scale",
+    "blk.15.ffn_gate_up_exps.scale",
+    "blk.16.ffn_down_exps.scale",
+    "blk.16.ffn_gate_up_exps.scale",
+    "blk.17.ffn_down_exps.scale",
+    "blk.17.ffn_gate_up_exps.scale",
+    "blk.18.ffn_down_exps.scale",
+    "blk.18.ffn_gate_up_exps.scale",
+    "blk.19.ffn_down_exps.scale",
+    "blk.19.ffn_gate_up_exps.scale",
+    "blk.2.ffn_down_exps.scale",
+    "blk.2.ffn_gate_up_exps.scale",
+    "blk.3.ffn_down_exps.scale",
+    "blk.3.ffn_gate_up_exps.scale",
+    "blk.4.ffn_down_exps.scale",
+    "blk.4.ffn_gate_up_exps.scale",
+    "blk.5.ffn_down_exps.scale",
+    "blk.5.ffn_gate_up_exps.scale",
+    "blk.6.ffn_down_exps.scale",
+    "blk.6.ffn_gate_up_exps.scale",
+    "blk.7.ffn_down_exps.scale",
+    "blk.7.ffn_gate_up_exps.scale",
+    "blk.8.ffn_down_exps.scale",
+    "blk.8.ffn_gate_up_exps.scale",
+    "blk.9.ffn_down_exps.scale",
+    "blk.9.ffn_gate_up_exps.scale"
+  ],
+  "extra_in_candidate": [],
+  "shape_mismatches": {},
+  "reference_to_candidate_types": {
+    "BF16 -> Q4_K": 32,
+    "F32 -> F32": 478,
+    "NVFP4 -> Q4_K": 20,
+    "NVFP4 -> Q5_0": 10,
+    "NVFP4 -> Q8_0": 10,
+    "Q8_0 -> Q4_K": 137,
+    "Q8_0 -> Q5_0": 2,
+    "Q8_0 -> Q6_K": 13,
+    "Q8_0 -> Q8_0": 2
+  }
+}

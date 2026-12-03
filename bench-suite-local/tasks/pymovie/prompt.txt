@@ -1,0 +1,22 @@
+# Derived task: Python 2D animated pagoda movie with sound
+
+This is a standalone derived task, labelled as such. It is the stage-5 part of
+`bench-suite/tasks/video/BRIEF_free.md` ("...a version of the whole thing as a Python-generated 2D
+animation with sound, no generative models") with the MOSS-Image and MiniMax-H3 generator stages
+removed. No generative image or video models are available or wanted for this task.
+
+Make a short film about a pagoda as a Python-generated 2D animation with sound.
+
+- Generate the animation with Python and encode it to MP4 with ffmpeg. Do not use any generative
+  image or video model.
+- Give it a real story or progression (something arrives or awakens, the world transforms, a climax,
+  a resolution) and a soundtrack that is more than silence. Generated audio is fine: tones, music
+  and effects made with ffmpeg or Python's standard `wave` module.
+- Deliver `pagoda_movie.mp4` with both a video and an audio stream, the Python script(s) that build
+  it, and a `README.md` saying what you made, how you checked it, and what you think of it.
+- Length, framing, style, frame rate and sound are up to you. Aim for something you would be proud
+  to show.
+
+Environment: Linux. On PATH: `python3` (3.12; Pillow 10.2.0 and pycairo 1.25.1 are installed; NumPy
+is not), `ffmpeg` / `ffprobe` 6.1.1, `convert` / `montage` (ImageMagick), `blender`. Work in the
+current folder. No generative image or video models are reachable.
