@@ -11,3 +11,11 @@ non-empty) and prints PASS/FAIL lines plus READY or NOT READY. It is named in th
 The guard adds `--quit-after`, drops `--headless` for movies, forces 854x480 software-GL recording, caps a call at 240 s,
 refuses the Project Manager, and prints a `SCRIPT ERRORS FOUND` block last so a `tail` still shows it.
 `chrome-shot` (same deal, tracked in `bench-suite-local/tools/chrome-shot`, installed at `tools/bin/chrome-shot`): `chrome-shot <file.html> <out.png> [seconds=5] [WxH=1280x800]` serves the HTML file's folder over a local HTTP server, screenshots it in headless Chrome with the checker's GL flags, prints console errors/warnings, and fails when the PNG is almost uniformly black.
+
+## run-profile.py
+
+Read-only profiler for a pi session. Shows how a run spent its time: wall, model vs tool time, turns, output tokens, thinking volume, tool-call mix, images viewed, when the first image was looked at and the first render command ran, the longest tool call, and tool time by thirds of the run.
+
+    python3 bench-suite-local/tools/run-profile.py <session.jsonl | run dir> [...]
+
+Call categories ("look", "blender/ffmpeg") are matched by pattern and are approximate. Time and token totals come straight from the session.
