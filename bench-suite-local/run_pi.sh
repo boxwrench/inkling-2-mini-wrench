@@ -45,6 +45,7 @@ arm_setup(){  # sets prompt, cap, grade
     shader_cottage) t=sc_t1; cap=1200;;
     shader_space) t=ss_t1; cap=1200;;
     pymovie) t=pymovie; cap=5400;;
+    pymovie3d) t=pymovie3d; cap=7200;;
     unity_pagoda) t=unity_pagoda; cap=5400;;
     *) log "unknown arm $a"; return 1;;
   esac
@@ -71,6 +72,8 @@ arm_setup(){  # sets prompt, cap, grade
                 mkdir -p "$d/vendor"; cp "$ROOT/benchmarks/quality/vendor/three.module.min.js" "$d/vendor/";;
     # T32 derived task: Python 2D animated pagoda movie with sound (no generative models)
     pymovie) prompt="$ENV_NOTE"$'\n\n'"$(cat "$SUITE/tasks/pymovie/prompt.txt")";;
+    # T32-derived 3D task: Python 3D animated pagoda movie with sound (no generative models)
+    pymovie3d) prompt="$ENV_NOTE"$'\n\n'"$(cat "$SUITE/pymovie3d/prompt.txt")";;
     # Unity pagoda: warm URP template copied to ./project; batch-mode wrappers on PATH, ShotTool.cs in Assets/Editor (see bench-suite-local/unity/README.md)
     unity_pagoda) prompt="$ENV_NOTE"$'\n\n'"$(cat "$ROOT/bench-suite-local/unity/prompt_unity_pagoda.txt")"
                 UNITY_TEMPLATE="$HOME/models/unity-templates/pagoda-urp"
@@ -148,6 +151,8 @@ run_scene_check(){  # $1=dir; scene arms have no hidden grader, the local checke
       log "   scene checker: $(grep -E '^scene-check:' "$1/scene_checker.log" | tail -1)";;
     pymovie) "$PY" "$ROOT/bench-suite-local/pymovie/check_pymovie.py" "$1" > "$1/pymovie_checker.log" 2>&1
       log "   pymovie checker: $(grep -E '^pymovie-check:' "$1/pymovie_checker.log" | tail -1)";;
+    pymovie3d) "$PY" "$ROOT/bench-suite-local/pymovie3d/check_pymovie3d.py" "$1" > "$1/pymovie3d_checker.log" 2>&1
+      log "   pymovie3d checker: $(grep -E '^pymovie3d-check:' "$1/pymovie3d_checker.log" | tail -1)";;
     unity_pagoda) python3 "$ROOT/bench-suite-local/unity/check_unity_pagoda.py" "$1" > "$1/unity_checker.log" 2>&1
       log "   unity checker: $(grep -E '^unity-check:' "$1/unity_checker.log" | tail -1)";;
   esac

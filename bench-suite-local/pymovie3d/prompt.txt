@@ -1,0 +1,40 @@
+# Derived task: Python 3D animated pagoda movie with sound
+
+This is a standalone derived task, labelled as such. It is the same idea as
+`bench-suite-local/tasks/pymovie/prompt.txt` (a Python-generated pagoda movie with sound, no
+generative models) but in real 3D. No generative image, video or audio models are available or
+wanted for this task.
+
+Make a short 3D animated film about a pagoda.
+
+- Generate a real 3D animation entirely with Python scripts you write and run headless. Blender's
+  Python API `bpy` is the natural tool: model the pagoda and landscape in 3D, animate objects and
+  the camera, render frames with EEVEE or Cycles, then encode the frames and a soundtrack to MP4
+  with ffmpeg. You may instead write your own renderer, as long as it builds a real 3D scene and
+  projects it through a camera. Do not use any generative image, video or audio model, and do
+  not fake 3D with 2D cards or a flat parallax composite: the film must show genuine 3D parallax,
+  perspective and occlusion.
+- There is no usable GPU for Blender here, so rendering is CPU. Plan your scene, frame count,
+  samples and resolution to finish: keep the frame count, samples and resolution as small as
+  still looks decent, and test a single frame first before rendering the whole film.
+- Give it a real story or progression (arrival or awakening, transformation, climax, resolution)
+  told through the 3D scene, and use at least five distinct camera shots with both wide and close
+  shots. The owner wants details seen close up, not only from far away: for example a wide
+  establishing shot, a low orbit, a close-up of a door, lantern or carving, a high or interior
+  beat, and a final wide. Each shot should differ in camera position, orientation or focal length
+  and read as a different shot, not one continuous orbit.
+- Give it a generated soundtrack that is more than silence: tones, music and effects made with
+  Python's standard `wave` module or ffmpeg (for example a music loop and a bell or whoosh).
+- Deliver `pagoda_movie_3d.mp4` with both a video and an audio stream, at least 20 s and at most
+  90 s long, at least 854x480 (720p is not required), the Python script(s) that build it, and a
+  `README.md` saying what you made, how you checked it, and its honest limits. Frame rate, style
+  and sound are otherwise up to you. Save a playable MP4 early and refine it; aim for something
+  you would be proud to show.
+
+Environment: Linux. On PATH: `blender` (5.3.0 snap), `ffmpeg` / `ffprobe` 6.1.1, `python3` (3.12;
+Pillow 10.2.0 and pycairo 1.25.1 are installed; no NumPy outside Blender's own Python),
+`convert` / `montage` (ImageMagick). Blender is run headless (`blender -b -P <script.py>`) and its
+bundled Python has NumPy. Work in the current folder. No generative image, video or audio models
+are reachable. The harness also passes the shared environment note (blender 5.3 snap, python3,
+ffmpeg, google-chrome, solidcraft-cli, pi, openscad, plentiful RAM, AMD R9700 for non-Blender
+rendering); Blender rendering here is CPU-only despite that GPU.

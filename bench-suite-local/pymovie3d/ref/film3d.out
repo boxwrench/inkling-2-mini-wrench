@@ -1,0 +1,11 @@
+muse: workspace root: /home/boxwrench/models/inkling-2-mini-3d-coder (cwd default)
+muse: workspace trust: trusted source=run-flag
+muse: Skills: 80 loaded · 1 warning · 38 details hidden
+muse:   `skills_catalog` was trimmed to fit its size limit (32 KB): 61 descriptions compacted, 0 skill ids omitted
+muse:   Run `muse skills list --source all` for full diagnostics.
+Done. Added the `pymovie3d` arm: [prompt.txt](/home/boxwrench/models/inkling-2-mini-3d-coder/bench-suite-local/pymovie3d/prompt.txt), [check_pymovie3d.py](/home/boxwrench/models/inkling-2-mini-3d-coder/bench-suite-local/pymovie3d/check_pymovie3d.py), [README.md](/home/boxwrench/models/inkling-2-mini-3d-coder/bench-suite-local/pymovie3d/README.md), and 5 added lines in [run_pi.sh](/home/boxwrench/models/inkling-2-mini-3d-coder/bench-suite-local/run_pi.sh) (cap 7200, prompt with `ENV_NOTE`, checker via `run_scene_check`).
+
+Checks: `bash -n` OK, `py_compile` OK, and a smoke run of the checker on a fake arm dir printed `pymovie3d-check: FAIL 2/9` with README/script passing and the `bpy` 3D-signal detected (dir removed after).
+
+Unsure: no model run has produced a film yet, so CPU render time and a real PASS are unverified; `pymovie` is not in the default `ALL` list so `pymovie3d` was not added there, and pymovie has no chrome-shot note so none was given.
+
