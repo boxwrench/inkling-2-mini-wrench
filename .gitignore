@@ -71,3 +71,8 @@ tools/godot/
 
 # owner's private suite patch (diff against the suite kept outside this repo)
 bench-suite-local.patch
+
+# Qwen4 comparison: work dirs and per-run agent homes are local
+qwen4/results/pi-iso-*/
+qwen4/results/agents/
+qwen4/ember-docs.out

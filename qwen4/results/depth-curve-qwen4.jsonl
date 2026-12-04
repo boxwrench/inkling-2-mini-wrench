@@ -1,0 +1,6 @@
+{"label": "qwen4-llamacpp-vulkan", "depth_requested": 100, "prompt_tokens": 161, "completion_tokens": 128, "ttft_s": 0.33, "prefill_tps": 492, "decode_tps": 75.4}
+{"label": "qwen4-llamacpp-vulkan", "depth_requested": 100, "prompt_tokens": 148, "completion_tokens": 128, "ttft_s": 0.35, "prefill_tps": 427, "decode_tps": 75.6}
+{"label": "qwen4-llamacpp-vulkan", "depth_requested": 8000, "prompt_tokens": 9382, "completion_tokens": 128, "ttft_s": 4.05, "prefill_tps": 2317, "decode_tps": 73.7}
+{"label": "qwen4-llamacpp-vulkan", "depth_requested": 32000, "prompt_tokens": 37044, "completion_tokens": 128, "ttft_s": 16.74, "prefill_tps": 2213, "decode_tps": 73.4}
+{"label": "qwen4-llamacpp-vulkan", "depth_requested": 64000, "prompt_tokens": 73648, "completion_tokens": 128, "ttft_s": 37.65, "prefill_tps": 1956, "decode_tps": 67.9}
+{"label": "qwen4-llamacpp-vulkan", "depth_requested": 104000, "prompt_tokens": 119811, "completion_tokens": 128, "ttft_s": 69.19, "prefill_tps": 1732, "decode_tps": 63.8}

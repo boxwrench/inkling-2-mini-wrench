@@ -1,0 +1,23 @@
+{
+  "$schema": "https://pi.dev/schemas/models.schema.json",
+  "providers": {
+    "local": {
+      "baseUrl": "http://127.0.0.1:18497/v1",
+      "api": "openai-completions",
+      "apiKey": "dummy",
+      "compat": { "supportsDeveloperRole": false },
+      "models": [
+        {
+          "id": "qwen4-35b-a3b",
+          "name": "Qwen4-35B-A3B (llama.cpp Vulkan, pi)",
+          "contextWindow": 131072,
+          "maxTokens": 32768,
+          "input": ["text", "image"],
+          "reasoning": true,
+          "thinkingLevelMap": { "low": "low", "medium": "high", "high": "high" },
+          "samplingParams": { "temperature": 1.0, "top_p": 0.95, "top_k": 20 }
+        }
+      ]
+    }
+  }
+}
