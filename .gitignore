@@ -77,3 +77,6 @@ qwen4/results/pi-iso-*/
 qwen4/results/agents/
 qwen4/ember-docs.out
 qwen4/ember/*.out
+
+# The Qwen4 comparison moved to its own repo (https://github.com/boxwrench/qwen4-35b-a3b-wrench); a leftover local folder here is ignored
+qwen4/
