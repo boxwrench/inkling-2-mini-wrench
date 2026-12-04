@@ -269,14 +269,15 @@ code{font-family:var(--font-mono);font-size:.88em;background:color-mix(in srgb,v
 
   <h2>3 · Showpiece and shader scene (T46 to T48)</h2>
   <h3>How the model stops</h3>
-  <p>In the first showpiece run the budget clock told the model to wrap up. It said it was done more than thirty times and kept ending turns with one more tool call (copying a backup, re-checking syntax), because a coding-agent session only ends when the model replies with no tool call. We reworded the stopping text to say exactly that, and added a status note that the clock lines come from the harness and are not the user.</p>
+  <p>In the first showpiece run the budget clock told the model to wrap up. It said it was done more than thirty times and kept ending turns with one more tool call (copying a backup, re-checking syntax), because a coding-agent session only ends when the model replies with no tool call. For the next runs we added two lines to the status block the model sees: in the refinement phase, "when no significant defect remains, reply with a short final summary and make no tool call", and in the delivery phase, "stop now: reply with a short final summary and no tool call".</p>
+  <div class="note warn">Correction: we also meant to add a longer "how to finish" paragraph to the folder's instructions, but a naming slip in our launcher meant these runs got the older stop text there instead. So what changed from the first showpiece run is the status-block lines, plus the older instruction text, not the new paragraph. The slip is fixed for future runs.</div>
   <div class="tablewrap"><table id="stop">
     <thead><tr><th>Run</th><th>Wording</th><th>Wall</th><th>How it ended</th></tr></thead>
     <tbody>
       <tr><td>Dusk pagoda, low (T46)</td><td>Floor clock, old wording</td><td class="num">3,601 s</td><td>Hit the cap; last 6 minutes spent copying backups and re-checking syntax</td></tr>
-      <tr><td>Dusk pagoda, low (T47)</td><td>Floor clock plus how-to-finish wording</td><td class="num"><strong>1,902 s</strong></td><td>Stopped itself at 52% of budget</td></tr>
-      <tr><td>Shader cottage, 600 s cap</td><td>New wording</td><td class="num">555 s</td><td>Stopped itself at about 92% of budget</td></tr>
-      <tr><td>Shader cottage, 1,200 s cap</td><td>New wording</td><td class="num">1,113 s</td><td>Stopped itself at about 93% of budget</td></tr>
+      <tr><td>Dusk pagoda, low (T47)</td><td>Floor clock plus end-of-run status lines</td><td class="num"><strong>1,902 s</strong></td><td>Stopped itself at 52% of budget</td></tr>
+      <tr><td>Shader cottage, 600 s cap</td><td>End-of-run status lines</td><td class="num">555 s</td><td>Stopped itself at about 92% of budget</td></tr>
+      <tr><td>Shader cottage, 1,200 s cap</td><td>End-of-run status lines</td><td class="num">1,113 s</td><td>Stopped itself at about 93% of budget</td></tr>
       <tr><td>Shader cottage, 1,200 s cap</td><td>No clock</td><td class="num">1,200 s <span class="tag cap">hit the cap</span></td><td>Cut off</td></tr>
     </tbody></table></div>
 
@@ -284,11 +285,11 @@ code{font-family:var(--font-mono);font-size:.88em;background:color-mix(in srgb,v
   <div class="pair">
     <figure><video class="media" src="assets/showpiece-t46-low.mp4" poster="assets/showpiece-t46-low.jpg" controls muted loop preload="none"></video><figcaption>Low effort (T46): 3,601 s, 25 screenshots viewed, checker 7/7. A conventional pagoda with beige bands, a tiled cloud sea and a small moon.</figcaption></figure>
     <figure><video class="media" src="assets/showpiece-high.mp4" poster="assets/showpiece-high.jpg" controls muted loop preload="none"></video><figcaption>High effort (T46): 2,386 s, 19 viewed, checker 6/7. Rounded white slabs, glowing perforated bands, a huge moon, cranes.</figcaption></figure>
-    <figure><video class="media" src="assets/showpiece-t47-low.mp4" poster="assets/showpiece-t47-low.jpg" controls muted loop preload="none"></video><figcaption>Low effort, new stop wording (T47): 1,902 s, 21 viewed, checker 6/7. Closer to the brief than the first low run, but still plainer than high.</figcaption></figure>
+    <figure><video class="media" src="assets/showpiece-t47-low.mp4" poster="assets/showpiece-t47-low.jpg" controls muted loop preload="none"></video><figcaption>Low effort, end-of-run status lines (T47): 1,902 s, 21 viewed, checker 6/7. Closer to the brief than the first low run, but still plainer than high.</figcaption></figure>
   </div>
   <div class="note"><strong>What this shows (one run each).</strong>
     (1) On a design-heavy brief, high effort finished sooner and looked better; the low run with the old wording used more time and produced the weakest picture. This is the opposite of the Blender result, where high was not better.
-    (2) The new stop wording fixed the failure to stop, and the low run is closer to the brief. The picture is still behind high.
+    (2) The end-of-run status lines fixed the failure to stop in these runs, and the low run is closer to the brief (the change is confounded with the instruction text, see the correction above). The picture is still behind high.
     (3) The checker scores the first low run higher (7/7) than the high run (6/7), so a pass count says little about looks here.</div>
 
   <h3>Coastal cottage by shader</h3>
@@ -296,14 +297,14 @@ code{font-family:var(--font-mono);font-size:.88em;background:color-mix(in srgb,v
   <div class="tablewrap"><table id="shader">
     <thead><tr><th>Run</th><th>Wall</th><th>Checker</th><th>Screenshots viewed</th><th>By eye</th></tr></thead>
     <tbody>
-      <tr><td>Local, new wording, 600 s cap</td><td class="num">555 s</td><td>7/7</td><td class="num">11</td><td>Nice sky and ocean, but no cottage anywhere in the frame, only a rock</td></tr>
-      <tr><td>Local, new wording, 1,200 s cap</td><td class="num">1,113 s</td><td>6/7</td><td class="num">15</td><td>Vivid sunset, cottage is a plain box facing the camera</td></tr>
+      <tr><td>Local, clock, 600 s cap</td><td class="num">555 s</td><td>7/7</td><td class="num">11</td><td>Nice sky and ocean, but no cottage anywhere in the frame, only a rock</td></tr>
+      <tr><td>Local, clock, 1,200 s cap</td><td class="num">1,113 s</td><td>6/7</td><td class="num">15</td><td>Vivid sunset, cottage is a plain box facing the camera</td></tr>
       <tr><td>Local, no clock, 1,200 s cap</td><td class="num">1,200 s <span class="tag cap">hit the cap</span></td><td>6/7</td><td class="num">17</td><td>Cottage with glowing windows on a cliff over the sea, purple sunset; the most atmospheric local run</td></tr>
       <tr><td>Reference: Ember</td><td class="num">92 s</td><td>7/7</td><td class="num">0</td><td>Island cottage with lit windows, stars, birds and a sun glint; odd crossed-beam roof and zig-zag water</td></tr>
     </tbody></table></div>
   <div class="pair">
     <figure><video class="media" src="assets/shader-s4-600.mp4" poster="assets/shader-s4-600.jpg" controls muted loop preload="none"></video><figcaption>Local, 600 s cap: no cottage.</figcaption></figure>
-    <figure><video class="media" src="assets/shader-s4-1200.mp4" poster="assets/shader-s4-1200.jpg" controls muted loop preload="none"></video><figcaption>Local, 1,200 s cap, new wording. <a href="assets/live/shader-s4-1200/index.html">Live page.</a></figcaption></figure>
+    <figure><video class="media" src="assets/shader-s4-1200.mp4" poster="assets/shader-s4-1200.jpg" controls muted loop preload="none"></video><figcaption>Local, 1,200 s cap, clock. <a href="assets/live/shader-s4-1200/index.html">Live page.</a></figcaption></figure>
     <figure><video class="media" src="assets/shader-s0-1200.mp4" poster="assets/shader-s0-1200.jpg" controls muted loop preload="none"></video><figcaption>Local, no clock. <a href="assets/live/shader-s0/index.html">Live page.</a></figcaption></figure>
     <figure><video class="media" src="assets/shader-ember.mp4" poster="assets/shader-ember.jpg" controls muted loop preload="none"></video><figcaption>Reference run by Ember, written blind in 92 s. <a href="assets/live/shader-ember/index.html">Live page.</a></figcaption></figure>
   </div>
@@ -312,6 +313,26 @@ code{font-family:var(--font-mono);font-size:.88em;background:color-mix(in srgb,v
     (2) More budget did not clearly mean a better picture. The 1,200 s run with a clock and the one without differ in style, not obvious quality.
     (3) The reference run was fast and composed but not flawless, so the brief itself is a hard one to draw well from code alone.
     (4) The new "save a runnable version" wording made the model scatter backup HTML copies in its folder, which fails the checker's one-file check. We changed the checker to still test the main page and report the extra files as a separate failed check.</div>
+
+  <h3>Budget ratio sweep on a fantasy space scene (T49)</h3>
+  <p>A new one-paragraph shader brief (a giant ringed planet, a nebula, floating crystal islands, a small ship, twinkling stars), low effort, 1,200 s cap, one run per setting. The phases say when the model is told to start refining and then to deliver; the floor says how much of the budget must pass before it may finish without having looked.</p>
+  <div class="tablewrap"><table id="ratio">
+    <thead><tr><th>Setting (phases / floor)</th><th>Wall</th><th>Stopped at</th><th>Checker</th><th>Screenshots viewed</th><th>By eye</th></tr></thead>
+    <tbody>
+      <tr><td>30 / 70 / 90, floor 40%</td><td class="num">1,067 s</td><td class="num">87%</td><td>7/7</td><td class="num">17</td><td>A washed-out pink wave pattern. No planet, no scene.</td></tr>
+      <tr><td>20 / 50 / 75, floor 25% (tighter)</td><td class="num">382 s</td><td class="num">31%</td><td>4/7</td><td class="num">1</td><td>A black screen</td></tr>
+      <tr><td>40 / 85 / 95, floor 55% (more generous)</td><td class="num">1,156 s</td><td class="num">94%</td><td>7/7</td><td class="num">10</td><td>A ringed planet in a purple nebula with crystal islands</td></tr>
+      <tr><td>No clock</td><td class="num">3 s and 45 s</td><td class="num">n/a</td><td>0/7</td><td class="num">0</td><td>Both attempts ended on the first turn: the model's reasoning said "let's inspect the folder" and the reply stopped with no tool call. No result.</td></tr>
+    </tbody></table></div>
+  <div class="pair">
+    <figure><img class="media" src="assets/ratio-ra.jpg" alt="A washed-out pink wave pattern" loading="lazy"><figcaption>30/70/90, floor 40%: passes the checker, but this is the whole picture.</figcaption></figure>
+    <figure><img class="media" src="assets/ratio-rb.jpg" alt="A black screen" loading="lazy"><figcaption>20/50/75, floor 25%: stopped at 31% after one image viewed.</figcaption></figure>
+    <figure><img class="media" src="assets/ratio-rc.jpg" alt="A ringed planet in a purple nebula with crystal islands" loading="lazy"><figcaption>40/85/95, floor 55%: the only one with the scene.</figcaption></figure>
+  </div>
+  <div class="note"><strong>What the sweep says, with one run per setting.</strong>
+    (1) Only the most generous setting produced the scene, and the tightest one stopped early with defects. That leans towards not setting the floor too low, but it is one run each.
+    (2) The 30/70/90 run looked at its output 17 times and still shipped a pink pattern, and the checker passed it 7/7. A pass count and the model's own looking are not enough here; someone or something has to judge the picture.
+    (3) The no-clock arm failed to start twice in a row. Replies that end after reasoning with no tool call end the whole session. We have now seen this three times in about 3,000 turns, so a real agent needs to treat such a reply as "keep going".</div>
 
   <h2>Method and limits</h2>
   <ul>

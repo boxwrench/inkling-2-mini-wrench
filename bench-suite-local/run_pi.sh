@@ -187,7 +187,8 @@ DNOTE
     # do-not-finish line, verify adds a short text naming the verification phase. Unknown values
     # fall back to v1. BUDGET_CLOCK 0/unset adds nothing, so the baseline prompt stays byte-identical.
     _bt="${BUDGET_TEXT:-v1}"
-    case "$_bt" in v1|none|floor|floor2|verify) ;; *) _bt=v1;; esac
+    [ "$_bt" = v2 ] && _bt=floor2   # v2 is an alias (a T47-T49 launcher slip passed v2 and silently fell back to v1)
+    case "$_bt" in v1|none|floor|floor2|verify) ;; *) echo "WARN: unknown BUDGET_TEXT=$_bt, using v1" >&2; _bt=v1;; esac
     if [ "${BUDGET_CLOCK:-0}" = "1" ]; then
       if [ "$_bt" = v1 ]; then cat >> "$d/AGENTS.md" <<CNOTE
 

@@ -65,6 +65,7 @@ One-page index of everything run or queued. Detail per run is in `LOOM-LEDGER.md
 | E060 / T46 | Dusk-pagoda showpiece, floor clock, `low` vs `high`, cap 3600 s | High better by eye and sooner (2,386 s vs cap) | See `LOOM-LEDGER.md` E060 |
 | E061 / T47 | Dusk-pagoda `low` with new stop wording (floor2 + v2) | Stopped itself at 1,902 s (52% of budget) | See `LOOM-LEDGER.md` E061 |
 | E062 / T48 | Shader cottage at caps 600/1200 s, with and without clock, plus Ember reference | Clock runs stopped themselves; no-clock hit the cap; checker blind to content | See `LOOM-LEDGER.md` E062 |
+| E063 / T49 | Budget-ratio sweep on shader_space (RA/RB/RC/no clock) plus correction of the T47-T48 wording label | Only RC (40/85/95, floor 55) produced the scene; RB stopped at 31%; RA passed 7/7 with a broken picture; no-clock failed to start twice | See `LOOM-LEDGER.md` E063 |
 
 ## In flight
 T32 done (E043-E045: `bl_t3`, `bl_t2`, derived `pymovie`, all at `low` with pi 1.7.0 + merged
