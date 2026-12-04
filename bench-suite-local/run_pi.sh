@@ -43,6 +43,7 @@ arm_setup(){  # sets prompt, cap, grade
     voxel_vision) t=voxel_vision; cap=2700;;
     pagoda_showpiece) t=ps_t1; cap=3600;;
     shader_cottage) t=sc_t1; cap=1200;;
+    shader_space) t=ss_t1; cap=1200;;
     pymovie) t=pymovie; cap=5400;;
     *) log "unknown arm $a"; return 1;;
   esac
@@ -64,6 +65,8 @@ arm_setup(){  # sets prompt, cap, grade
     pagoda_showpiece) prompt="$ENV_NOTE"$'\n\n'"$(cat "$ROOT/bench-suite-local/showpiece/env_note.txt")"$'\n\n'"$(cat "$ROOT/bench-suite-local/showpiece/ps_t1.md")"
                 mkdir -p "$d/vendor"; cp "$ROOT/benchmarks/quality/vendor/three.module.min.js" "$d/vendor/"; cp -r "$ROOT/bench-suite-local/showpiece/vendor/addons" "$d/vendor/";;
     shader_cottage) prompt="$ENV_NOTE"$'\n\n'"$(cat "$ROOT/bench-suite-local/shader/env_note.txt")"$'\n\n'"$(cat "$ROOT/bench-suite-local/shader/sc_t1.md")"
+                mkdir -p "$d/vendor"; cp "$ROOT/benchmarks/quality/vendor/three.module.min.js" "$d/vendor/";;
+    shader_space) prompt="$ENV_NOTE"$'\n\n'"$(cat "$ROOT/bench-suite-local/shader/env_note.txt")"$'\n\n'"$(cat "$ROOT/bench-suite-local/shader/ss_t1.md")"
                 mkdir -p "$d/vendor"; cp "$ROOT/benchmarks/quality/vendor/three.module.min.js" "$d/vendor/";;
     # T32 derived task: Python 2D animated pagoda movie with sound (no generative models)
     pymovie) prompt="$ENV_NOTE"$'\n\n'"$(cat "$SUITE/tasks/pymovie/prompt.txt")";;
@@ -130,7 +133,7 @@ run_scene_check(){  # $1=dir; scene arms have no hidden grader, the local checke
   case $a in
     lighthouse) "$PY" "$ROOT/bench-suite-local/lighthouse/check_lighthouse.py" "$1" > "$1/lighthouse_checker.log" 2>&1
       log "   lighthouse checker: $(grep -E '^lighthouse-check:' "$1/lighthouse_checker.log" | tail -1)";;
-    voxel_novision|voxel_vision|pagoda_showpiece|shader_cottage) "$PY" "$ROOT/bench-suite-local/lighthouse/check_lighthouse.py" --generic "$1" > "$1/scene_checker.log" 2>&1
+    voxel_novision|voxel_vision|pagoda_showpiece|shader_cottage|shader_space) "$PY" "$ROOT/bench-suite-local/lighthouse/check_lighthouse.py" --generic "$1" > "$1/scene_checker.log" 2>&1
       log "   scene checker: $(grep -E '^scene-check:' "$1/scene_checker.log" | tail -1)";;
     pymovie) "$PY" "$ROOT/bench-suite-local/pymovie/check_pymovie.py" "$1" > "$1/pymovie_checker.log" 2>&1
       log "   pymovie checker: $(grep -E '^pymovie-check:' "$1/pymovie_checker.log" | tail -1)";;
@@ -233,7 +236,7 @@ CNOTE
       fi
     fi
     # T39h: lighthouse arms always get chrome-shot (every sweep arm, any budget settings; budget gating above is untouched)
-    case "$a" in lighthouse|pagoda_showpiece|shader_cottage) cat >> "$d/AGENTS.md" <<'LNOTE'
+    case "$a" in lighthouse|pagoda_showpiece|shader_cottage|shader_space) cat >> "$d/AGENTS.md" <<'LNOTE'
 
 ## Lighthouse: looking at the page
 

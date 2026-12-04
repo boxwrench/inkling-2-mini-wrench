@@ -211,3 +211,4 @@ Ledger rows added: E052–E056 in `LOOM-LEDGER.md` and `EXPERIMENTS.md`; notes i
 Report page v2 rebuilt once to `bench-runs/capability/t27-report-v2.html` (131 links, 0 missing); live `t27_report.py` untouched.
 Open items unchanged: T38 bl eye-only (no auto grade), T38 bl EPIPE cause not confirmed, T40 main-scene failure, kit-vs-no-kit confounded, no `medium`/`high` follow-ups without owner.
 - **T46-T48 (2026-12-03):** showpiece high vs low, stop wording fix (floor2/v2), shader cottage and an Ember reference run are on the hosted page and in ledger E060-E062. Ratio sweep (30/70/90 phases, floor) still untested.
+- **Production insights** are kept in `PRODUCTION-INSIGHTS.md` (what to adopt, caveats, to-do, open questions, dated log). Add to it as results land.
