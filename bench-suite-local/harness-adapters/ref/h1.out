@@ -1,0 +1,8 @@
+muse: workspace root: /home/boxwrench/models/inkling-2-mini-3d-coder (cwd default)
+muse: workspace trust: trusted source=run-flag
+muse: Skills: 80 loaded · 1 warning · 38 details hidden
+muse:   `skills_catalog` was trimmed to fit its size limit (32 KB): 61 descriptions compacted, 0 skill ids omitted
+muse:   Run `muse skills list --source all` for full diagnostics.
+Wrote [PLAN.md](/home/boxwrench/models/inkling-2-mini-3d-coder/bench-suite-local/harness-adapters/PLAN.md) only (656 lines), from the local adapter READMEs/configs, T12/T13/T28 notes, HANDOFF, LOOM-LEDGER, the pi exporter/card/runner, the lighthouse checker, the budget-clock extension, and the codex/hermes help output run here. Covers adapters, pi merge repeat steps, pointing codex/hermes at `http://127.0.0.1:18495/v1`, 8-run low-effort design, and risks.
+
+Unsure: whether Loom serves the Responses API codex needs; codex config keys for effort/temperature/cap; hermes toolsets and v0.20.1 vs v0.22.6 differences; hermes task split; AGENTS.md auto-load; merge wall time (not in notes).

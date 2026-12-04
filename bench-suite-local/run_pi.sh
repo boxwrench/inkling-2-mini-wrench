@@ -392,6 +392,7 @@ DNOTE
     log "$a exit $rc wall $((t1-t0))s"
   fi
   [ -f "$d/sync_solidcraft.sh" ] && (cd "$d" && bash sync_solidcraft.sh >/dev/null 2>&1)
+  if [ "$a" = unity_pagoda ]; then if ! unity-walkthrough "$d/project" "$d/Captures/walkthrough.mp4" >> "$d/walkthrough.log" 2>&1; then log "unity_pagoda: walkthrough failed - see $d/walkthrough.log"; fi; fi
   if [ "$a" = unity_pagoda ]; then unity-live-stop "$d/project" >/dev/null 2>&1 || true; fi
   if [ "$REVISE" = 1 ]; then
     rm -rf "$d"; rmdir "$iso"

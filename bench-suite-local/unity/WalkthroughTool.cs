@@ -5,6 +5,7 @@ using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.Rendering.Universal;
+using UnityEngine.SceneManagement;
 
 // WalkthroughTool: edit-mode camera walkthrough renderer for the
 // unity_pagoda arm (U3 walkthrough). Lives in Assets/Editor.
@@ -68,7 +69,7 @@ public static class WalkthroughTool
         float orbitRadius = radius * 1.25f + 4f;
         float eyeY = groundY + 1.7f;
         float total = fps * seconds;
-        int totalFrames = Mathf.Max(1, total);
+        int totalFrames = Mathf.Max(1, Mathf.RoundToInt(total));
         if (totalFrames < 5)
             totalFrames = 5;
 
@@ -154,7 +155,7 @@ public static class WalkthroughTool
             if (src != null)
             {
                 data.renderShadows = src.renderShadows;
-                data.antialiasingMethod = src.antialiasingMethod;
+                data.antialiasing = src.antialiasing;
                 data.volumeLayerMask = src.volumeLayerMask;
             }
         }
@@ -423,11 +424,33 @@ public static class WalkthroughTool
         }
         if (filtered.Count == 0)
             filtered = all;
+        // Drop huge flat renderers (ground planes, sea quads): they inflate the bounds so the subject looks tiny.
+        List<float> spans = new List<float>();
+        for (int i = 0; i < filtered.Count; i++)
+            spans.Add(Mathf.Max(filtered[i].size.x, filtered[i].size.z));
+        spans.Sort();
+        float medianSpan = spans[spans.Count / 2];
+        List<Bounds> solid = new List<Bounds>();
+        float groundTop = float.NaN;
+        for (int i = 0; i < filtered.Count; i++)
+        {
+            float span = Mathf.Max(filtered[i].size.x, filtered[i].size.z);
+            bool flat = filtered[i].size.y < 0.1f * span;
+            if (flat && span > 4f * Mathf.Max(medianSpan, 1f))
+            {
+                if (float.IsNaN(groundTop) || filtered[i].max.y > groundTop)
+                    groundTop = filtered[i].max.y;
+                continue;
+            }
+            solid.Add(filtered[i]);
+        }
+        if (solid.Count > 0)
+            filtered = solid;
         combined = filtered[0];
         for (int i = 1; i < filtered.Count; i++)
             combined.Encapsulate(filtered[i]);
         bounds = combined;
-        groundY = bounds.min.y;
+        groundY = float.IsNaN(groundTop) ? bounds.min.y : Mathf.Min(groundTop, bounds.min.y + 0.01f);
         float maxY = float.MinValue;
         Vector3 topCentre = bounds.center;
         for (int i = 0; i < filtered.Count; i++)
