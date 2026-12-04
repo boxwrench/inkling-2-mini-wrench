@@ -1,0 +1,54 @@
+#!/usr/bin/env bash
+# unity-live-start <project_folder>
+# Starts a headless Editor for the project with `unity projects open
+# <project> --batchmode` (extra editor args via --args, -logFile next to the
+# project) and waits up to 150 s until `unity command --project-path
+# <project>` answers. Prints READY, or the last log lines on failure.
+set -u
+
+TIMEOUT="${UNITY_LIVE_START_TIMEOUT:-150}"
+if [ $# -lt 1 ]; then
+  echo "usage: unity-live-start <project_folder>" >&2
+  exit 2
+fi
+PROJECT="$1"; shift
+if [ $# -gt 0 ]; then echo "unity-live-start: unknown extra arg '$1'" >&2; exit 2; fi
+if [ ! -d "$PROJECT" ]; then echo "unity-live-start: project folder not found: $PROJECT" >&2; exit 2; fi
+export UNITY_NO_BANNER=1 UNITY_NON_INTERACTIVE=1
+LOGFILE="$PROJECT/unity-live.log"
+OUTFILE="$PROJECT/unity-live-start.out"
+PIDFILE="$PROJECT/unity-live.pid"
+
+answers() {
+  # True when the live Editor for this project responds.
+  timeout 10 unity command --project-path "$PROJECT" >/dev/null 2>&1
+}
+
+if answers; then
+  echo "READY (already running)"
+  exit 0
+fi
+
+# Start detached so the Editor outlives this script. Extra args go through
+# --args (verified spelling from `unity projects open --help` is not
+# available here; this is the task-specified form).
+nohup unity projects open "$PROJECT" --batchmode --args "-logFile $LOGFILE" \
+  > "$OUTFILE" 2>&1 &
+STARTER_PID=$!
+if [ -n "$STARTER_PID" ]; then
+  echo "$STARTER_PID" > "$PIDFILE" 2>/dev/null || true
+fi
+
+DEADLINE=$((SECONDS + TIMEOUT))
+while [ $SECONDS -lt $DEADLINE ]; do
+  if answers; then
+    echo "READY"
+    exit 0
+  fi
+  sleep 5
+done
+echo "unity-live-start: editor did not become READY within ${TIMEOUT}s (log $LOGFILE):" >&2
+tail -n 20 -- "$LOGFILE" 2>/dev/null >&2 || true
+echo "--- unity projects open output ($OUTFILE) ---" >&2
+tail -n 20 -- "$OUTFILE" 2>/dev/null >&2 || true
+exit 1

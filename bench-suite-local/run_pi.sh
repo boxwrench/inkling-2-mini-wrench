@@ -4,7 +4,7 @@
 # capability/run_capability.sh; the model call is pi --provider local --model <id> --print "<prompt>".
 #   MODEL_ID=<pi model id> LABEL=<label> [ARMS="..."] [THINKING=low|medium|high] [PI_TOOLS=...] \
 #   [PI_BIN=<pi binary>] [PI_AGENT_DIR=<pi config dir>] [MODEL_URL=http://127.0.0.1:8196/v1] \
-#   [REVISE=1] [REVISE_THINKING=high] [REVISE_CAP=1800] [REVISE_PROMPT_FILE=<file>] \
+#   [BL_DEFER=1] [REVISE=1] [REVISE_THINKING=high] [REVISE_CAP=1800] [REVISE_PROMPT_FILE=<file>] \
 #   bash bench-suite-local/run_pi.sh
 # Sessions stay in the work dir (--session-dir <work>/sessions, --session-id pi-<arm>), so token and
 # tool-call counts come from pi's own JSONL session log. pi's per-turn output limit is the model's
@@ -14,6 +14,11 @@
 # snapshotted to <OUT>/<arm>/pass1 and checked, then pass 2 continues the SAME session with
 # REVISE_THINKING and the fixed revision prompt (REVISE_PROMPT_FILE). <arm>/run.json holds the summed
 # wall/continues/stats plus a pass1/pass2 breakdown; <arm>/pass1/run.json the pass-1 record.
+# BL_DEFER=1 (arms bl_t3 and pymovie3d only): final renders are deferred to the studio render
+# queue; the model delivers its scene (a saved .blend) and a render.json spec and renders only
+# preview stills (at most 8 frames at 640x360 or smaller). The finish check for those arms then
+# accepts render.json plus the .blend instead of the mp4. Default 0: every arm and prompt is
+# byte-identical to the unpatched runner.
 set -u
 CAP_DIR="$(cd "$(dirname "$0")" && pwd)/capability"; SUITE="$(cd "$CAP_DIR/.." && pwd)"; ROOT="$(cd "$SUITE/.." && pwd)"
 export PATH="$ROOT/tools/bin:$HOME/.local/bin:$PATH"  # local OpenSCAD wrapper (T33a); unity CLI (unity_pagoda)
@@ -143,7 +148,45 @@ except Exception:
     print("—")
 PY
 }
+check_defer_render(){  # $1=dir; deferred finish check for bl_t3|pymovie3d (BL_DEFER=1 only)
+  # Accepts render.json plus a saved .blend instead of the mp4. The model must deliver
+  # render.json with frames, fps, resolution, engine and samples for the final render.
+  # Writes defer_checker.log and logs the verdict; returns 0 only when both deliverables
+  # are present and well formed. UNVERIFIED until a BL_DEFER=1 run has executed.
+  local d=$1 rj="$1/render.json"
+  {
+    python3 - "$rj" <<'PY'
+import json, pathlib, sys
+d = pathlib.Path(sys.argv[1]).parent
+rj = pathlib.Path(sys.argv[1])
+errs = []
+if not rj.is_file():
+    print("defer-check: FAIL missing render.json"); sys.exit(1)
+try:
+    spec = json.load(open(rj))
+except Exception as e:
+    print(f"defer-check: FAIL render.json is not valid JSON ({e})"); sys.exit(1)
+for k in ("frames", "fps", "resolution", "engine", "samples"):
+    if k not in spec:
+        errs.append(f"missing key {k!r}")
+blends = sorted(d.rglob("*.blend"))
+if not blends:
+    errs.append("no .blend scene found")
+if errs:
+    print("defer-check: FAIL " + "; ".join(errs))
+    sys.exit(1)
+print(f"defer-check: PASS render.json + {len(blends)} .blend; keys frames/fps/resolution/engine/samples present")
+PY
+  } > "$d/defer_checker.log" 2>&1
+  log "   defer check: $(cat "$d/defer_checker.log")"
+  grep -q "defer-check: PASS" "$d/defer_checker.log"
+}
 run_scene_check(){  # $1=dir; scene arms have no hidden grader, the local checker renders the page
+  # BL_DEFER=1 (bl_t3|pymovie3d only): skip the mp4 checkers and accept render.json plus
+  # the saved .blend instead. Default BL_DEFER=0: identical to the unpatched runner.
+  if [ "${BL_DEFER:-0}" = "1" ]; then
+    case $a in bl_t3|pymovie3d) check_defer_render "$1" || true; return 0;; esac
+  fi
   case $a in
     lighthouse) "$PY" "$ROOT/bench-suite-local/lighthouse/check_lighthouse.py" "$1" > "$1/lighthouse_checker.log" 2>&1
       log "   lighthouse checker: $(grep -E '^lighthouse-check:' "$1/lighthouse_checker.log" | tail -1)";;
@@ -265,6 +308,20 @@ LNOTE
     # Unity pagoda: tools note (bench-suite-local/unity/agents-note-unity.md)
     case "$a" in unity_pagoda) cat "$ROOT/bench-suite-local/unity/agents-note-unity.md" >> "$d/AGENTS.md" ;; esac
   }
+  # Deferred rendering (BL_DEFER=1, arms bl_t3 and pymovie3d only): final renders are done
+  # later by the studio's render queue, so the model delivers scene plus spec instead.
+  case "$a" in bl_t3|pymovie3d)
+    if [ "${BL_DEFER:-0}" = "1" ]; then
+      [ -f "$d/AGENTS.md" ] || : > "$d/AGENTS.md"
+      cat >> "$d/AGENTS.md" <<'DNOTE'
+
+## Deferred rendering (studio render queue)
+
+Final renders are done later by the studio's render queue. Deliver your scene (a saved `.blend`) and a `render.json` with frames, fps, resolution, engine and samples for the final render. You may render only preview stills (at most 8 frames at 640x360 or smaller); you must not start a full render.
+DNOTE
+    fi
+    ;;
+  esac
   # owner's starter kits (blender|cad|godot, copied from Nimo): KIT=<name> puts it in ./kit and points AGENTS.md at it
   if [ -n "${KIT:-}" ] && [ -d "$ROOT/bench-suite-local/kits/$KIT" ]; then
     cp -r "$ROOT/bench-suite-local/kits/$KIT" "$d/kit"; rm -rf "$d/kit/.git" "$d/kit/tests"

@@ -1,0 +1,85 @@
+#!/usr/bin/env bash
+# unity-live-stop <project_folder>
+# Stops the live Editor for the project: first a pipeline quit/exit command
+# if one is discovered with `unity commands --grep <term>`, then
+# `unity projects close <project>`, and only as a last resort kills the
+# Editor process by the PID from unity-live.pid (never a broad pkill).
+set -u
+
+if [ $# -lt 1 ]; then
+  echo "usage: unity-live-stop <project_folder>" >&2
+  exit 2
+fi
+PROJECT="$1"; shift
+if [ $# -gt 0 ]; then echo "unity-live-stop: unknown extra arg '$1'" >&2; exit 2; fi
+if [ ! -d "$PROJECT" ]; then echo "unity-live-stop: project folder not found: $PROJECT" >&2; exit 2; fi
+export UNITY_NO_BANNER=1 UNITY_NON_INTERACTIVE=1
+PIDFILE="$PROJECT/unity-live.pid"
+
+answers() {
+  timeout 10 unity command --project-path "$PROJECT" >/dev/null 2>&1
+}
+
+if ! answers; then
+  echo "unity-live-stop: editor not running for $PROJECT"
+  exit 0
+fi
+
+# 1) Pipeline quit/exit command, if one exists. `unity commands --grep` is
+# the discovery tool; the output format is not verified, so parsing is
+# best-effort: take the first line naming the term, use its first two
+# identifier tokens as "<group> <name>" and invoke it. A wrong guess just
+# errors and we fall through to the documented close below.
+for TERM in quit exit shutdown; do
+  OUT="$(timeout 20 unity commands --grep "$TERM" 2>/dev/null || true)"
+  [ -n "$OUT" ] || continue
+  LINE="$(printf '%s\n' "$OUT" | grep -i "$TERM" | head -1 || true)"
+  [ -n "$LINE" ] || continue
+  GROUP="$(printf '%s\n' "$LINE" | grep -oE '[A-Za-z_][A-Za-z0-9_]*' | sed -n '1p')"
+  NAME="$(printf '%s\n' "$LINE" | grep -oE '[A-Za-z_][A-Za-z0-9_]*' | sed -n '2p')"
+  [ -n "$GROUP" ] && [ -n "$NAME" ] || continue
+  echo "unity-live-stop: trying pipeline command '$GROUP $NAME' (found via commands --grep $TERM))"
+  timeout 30 unity command --project-path "$PROJECT" "$GROUP" "$NAME" >/dev/null 2>&1 || true
+  sleep 3
+  answers || break
+done
+
+# 2) Documented graceful close (`unity projects close <project>` from
+# `unity projects --help`).
+if answers; then
+  timeout 60 unity projects close "$PROJECT" >/dev/null 2>&1 || true
+fi
+
+DEADLINE=$((SECONDS + 60))
+while answers; do
+  [ $SECONDS -ge $DEADLINE ] && break
+  sleep 5
+done
+if ! answers; then
+  echo "unity-live-stop: STOPPED"
+  exit 0
+fi
+
+# 3) Last resort: kill by PID from the pid file (written by unity-live-start)
+# or best-effort from `unity projects` output. Verify the PID really belongs
+# to a Unity Editor (`ps ... | grep -i Unity`) before sending anything.
+PIDS=""
+if [ -f "$PIDFILE" ]; then
+  PIDS="$(cat "$PIDFILE" 2>/dev/null || true)"
+fi
+PROJECT_PID="$(timeout 15 unity projects 2>/dev/null | grep -F "$PROJECT" | grep -oE '[0-9]{3,}' | head -1 || true)"
+[ -n "$PROJECT_PID" ] && PIDS="$PIDS $PROJECT_PID"
+for PID in $PIDS; do
+  [ -n "$PID" ] || continue
+  ARGS="$(ps -p "$PID" -o args= 2>/dev/null || true)"
+  [ -n "$ARGS" ] || continue
+  printf '%s' "$ARGS" | grep -qi Unity || { echo "unity-live-stop: pid $PID is not a Unity Editor, leaving it alone" >&2; continue; }
+  echo "unity-live-stop: sending SIGTERM to editor pid $PID"
+  kill -TERM "$PID" 2>/dev/null || true
+  sleep 10
+  kill -0 "$PID" 2>/dev/null && { echo "unity-live-stop: sending SIGKILL to editor pid $PID"; kill -KILL "$PID" 2>/dev/null || true; }
+  sleep 5
+done
+answers || { echo "unity-live-stop: STOPPED"; exit 0; }
+echo "unity-live-stop: WARNING editor still answers for $PROJECT" >&2
+exit 1

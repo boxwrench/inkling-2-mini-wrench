@@ -1,0 +1,77 @@
+#!/usr/bin/env bash
+# unity-capture <project_folder> <out.png> [--editor window]
+# Runs `unity command capture game_view --project-path <project>` (the Game
+# view comes back as a base64 PNG in the CLI text output) and decodes it to
+# <out.png>. The optional `--editor window` flag is accepted for interface
+# compatibility; the verified CLI capture has no editor-window arg, so it is
+# currently ignored. 90 s timeout, no jq (python3 only).
+set -u
+
+TIMEOUT="${UNITY_CAPTURE_TIMEOUT:-90}"
+if [ $# -lt 2 ]; then
+  echo "usage: unity-capture <project_folder> <out.png> [--editor window]" >&2
+  exit 2
+fi
+PROJECT="$1"; OUTPNG="$2"; shift 2
+if [ ! -d "$PROJECT" ]; then echo "unity-capture: project folder not found: $PROJECT" >&2; exit 2; fi
+if [ $# -gt 0 ]; then
+  case "$1" in
+    --editor)
+      [ $# -ge 2 ] || { echo "unity-capture: --editor needs a value (e.g. window)" >&2; exit 2; }
+      shift 2 ;;
+    *)
+      echo "unity-capture: unknown arg '$1' (want --editor window)" >&2; exit 2 ;;
+  esac
+fi
+if [ $# -gt 0 ]; then echo "unity-capture: extra args: $*" >&2; exit 2; fi
+export UNITY_NO_BANNER=1 UNITY_NON_INTERACTIVE=1
+
+OUTDIR="$(dirname -- "$OUTPNG")"
+mkdir -p "$OUTDIR"
+TMP="$OUTDIR/unity-capture.tmp.txt"
+
+timeout "$TIMEOUT" unity command capture game_view --project-path "$PROJECT" > "$TMP" 2>&1
+RC=$?
+if [ $RC -ne 0 ]; then
+  echo "unity-capture: unity command failed (exit $RC):" >&2
+  cat "$TMP" >&2 || true
+  rm -f "$TMP"
+  exit $RC
+fi
+if [ ! -s "$TMP" ]; then
+  echo "unity-capture: empty output from unity command" >&2
+  rm -f "$TMP"
+  exit 1
+fi
+if ! python3 - "$TMP" "$OUTPNG" <<'PY'
+import base64
+import pathlib
+import re
+import sys
+
+src = pathlib.Path(sys.argv[1]).read_text(errors="ignore")
+# The capture prints the Game view as one long base64 field (fields width,
+# height, encoding, base64, bytes, source, savedPath). Take the longest
+# base64 run: robust to JSON or key: value formatting.
+cands = re.findall(r"[A-Za-z0-9+/]{200,}={0,2}", src)
+if not cands:
+    print("no base64 payload in unity command output", file=sys.stderr)
+    sys.exit(1)
+blob = max(cands, key=len)
+try:
+    data = base64.b64decode(blob, validate=False)
+except Exception as exc:
+    print(f"base64 decode failed: {exc}", file=sys.stderr)
+    sys.exit(1)
+pathlib.Path(sys.argv[2]).write_bytes(data)
+PY
+then
+  echo "unity-capture: decode failed; CLI output:" >&2
+  cat "$TMP" >&2 || true
+  rm -f "$TMP"
+  exit 1
+fi
+rm -f "$TMP"
+SIZE="$(wc -c < "$OUTPNG" 2>/dev/null | tr -d ' ')" || SIZE="unknown"
+echo "unity-capture: wrote $OUTPNG ($SIZE bytes)"
+exit 0

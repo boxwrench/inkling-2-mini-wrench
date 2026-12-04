@@ -1,0 +1,11 @@
+muse: workspace root: /home/boxwrench/models/inkling-2-mini-3d-coder (cwd default)
+muse: workspace trust: trusted source=run-flag
+muse: Skills: 80 loaded · 1 warning · 38 details hidden
+muse:   `skills_catalog` was trimmed to fit its size limit (32 KB): 61 descriptions compacted, 0 skill ids omitted
+muse:   Run `muse skills list --source all` for full diagnostics.
+muse: retrying meta model stream in 1000ms (attempt 2/10)
+U4 done. Files: [VisualKit.cs](bench-suite-local/unity/VisualKit.cs) (5 allowed usings, all required methods + embedded gradient shader), [unity-capture](bench-suite-local/unity/tools/unity-capture), [unity-live-start](bench-suite-local/unity/tools/unity-live-start), [unity-live-stop](bench-suite-local/unity/tools/unity-live-stop), [agents-note-unity-live.md](bench-suite-local/unity/agents-note-unity-live.md) (19 lines), [run_pi.unity-bridge.patch](bench-suite-local/unity/run_pi.unity-bridge.patch), copy at [ref/run_pi.copy2.sh](bench-suite-local/unity/ref/run_pi.copy2.sh), [README.md](bench-suite-local/unity/README.md) updated.
+
+Checks (all observed this session): `bash -n` passes on all 3 new tools + copy2 (fixed one empty-`case`-pattern syntax error, re-ran green); `git apply --check` passes; `run_pi.sh` sha256 unchanged (`b61d…`) and git-clean; embedded python parses; no new temp/system/absolute paths in new content (one pre-existing `/proc/meminfo` line lives in copy2, copied byte-identical from `run_pi.sh`). Nothing was launched.
+
+Unsure (marked unverified in README + note): `VisualKit.cs` never compiled by Unity (API surface is standard URP 17, but unproven); live READY wait, pipeline quit-command name, `console get`/`eval` flag spellings, and `unity projects open --args` spelling are best-effort.

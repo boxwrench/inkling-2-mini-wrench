@@ -78,3 +78,70 @@ Owner: run `chmod +x bench-suite-local/unity/tools/unity-shot bench-suite-local/
   editor must still prove it opens `project/`, compiles `ShotTool.cs` with zero
   `error CS`, and produces a non-blank 1280x720 frame before a model run.
   `check_unity_pagoda.py` was not run.
+
+## Live-bridge flow (U4)
+
+U4 keeps the U3 files and adds a live-Editor arm so the model sees the real
+Game view instead of working blind in batch mode. New files:
+
+- [VisualKit.cs](VisualKit.cs): editor helper, copied into
+  `./project/Assets/Editor/` by the harness (the model calls it from its own
+  Editor scripts and copies nothing itself). `ApplyLook("dusk")` makes a
+  global Volume with a saved profile under `Assets/Looks` (bloom, vignette,
+  tonemapping, colour adjustments, optional film grain / Bokeh depth of
+  field) and enables post-processing on the main camera; `EmissiveMaterial`,
+  `AddLantern`, `WaterMaterial`, `AddReflectionProbe`, `SetSky` (writes
+  `Assets/Looks/GradientSky.shader` on first call), `SetFog`, `Scatter`,
+  `Describe`.
+- [tools/unity-capture](tools/unity-capture): `unity command capture
+  game_view --project-path <p>` decoded to a PNG (90 s timeout).
+- [tools/unity-live-start](tools/unity-live-start) /
+  [tools/unity-live-stop](tools/unity-live-stop): start/stop the headless
+  Editor with `unity projects open <project> --batchmode` (--args `-logFile`
+  next to the project), READY/poll up to 150 s; stop tries a discovered
+  pipeline quit command, then `unity projects close`, then a verified-PID
+  kill (never a broad pkill).
+- [agents-note-unity-live.md](agents-note-unity-live.md): the model-facing
+  tools note for the live arm (19 lines).
+- [run_pi.unity-bridge.patch](run_pi.unity-bridge.patch): touches only the
+  `unity_pagoda` arm -- copies `VisualKit.cs` next to `ShotTool.cs` in
+  `arm_setup`, starts the Editor after `arm_setup` (aborts the arm with a
+  clear log line if not READY), uses `agents-note-unity-live.md`, stops the
+  Editor after pi ends and before the finish check. Cap stays 5400. Tools
+  PATH coverage (`$ROOT/bench-suite-local/unity/tools`) is already in the
+  arm's setup, so the patch does not change the global PATH. Built by
+  copying `run_pi.sh` to [ref/run_pi.copy2.sh](ref/run_pi.copy2.sh), editing
+  the copy, and `diff -u` against the original; `run_pi.sh` itself was not
+  edited (sha256 unchanged across the build).
+
+Apply the patch only when no run is using `run_pi.sh` (a Radiance-backed pi
+batch runs through it; touching the file mid-run can corrupt the run):
+
+```sh
+git apply --check bench-suite-local/unity/run_pi.unity-bridge.patch  # dry check first
+git apply bench-suite-local/unity/run_pi.unity-bridge.patch
+```
+
+Owner: run `chmod +x bench-suite-local/unity/tools/unity-capture bench-suite-local/unity/tools/unity-live-start bench-suite-local/unity/tools/unity-live-stop`.
+
+## U4 verified / unverified
+
+- Checked in this task: `bash -n` passes on the three new tools and on
+  `bench-suite-local/unity/ref/run_pi.copy2.sh`; `git apply --check` passes
+  for the bridge patch against the current `run_pi.sh`; the patch hashes
+  show `run_pi.sh` byte-identical before and after; `agents-note-unity-live.md`
+  is 19 lines (< 60); new files contain no temp, system, home, or absolute
+  user paths (only `$HOME` style references and POSIX devices, matching the
+  existing wrappers).
+- NOT checked in this task (nothing was launched): `VisualKit.cs` was not
+  compiled by Unity -- only its URP 17 API surface is certain (Volume /
+  VolumeProfile.Add\<T\> / Bloom / Vignette / Tonemapping / ColorAdjustments /
+  FilmGrain / DepthOfField overrides, UniversalAdditionalCameraData); the
+  headless live start/READY wait, the pipeline quit command name, the
+  `console get --level error --tail 5` flag spelling, and the `script
+  eval`/`execute-csharp` command name are all unverified (flagged as such in
+  `agents-note-unity-live.md`); `unity-capture`'s base64 decode, the
+  `unity projects open --args` spelling, and the Editor PID file path are
+  best-effort fallbacks, not proven here. First live run must prove: Editor
+  READY, zero `error CS` with `VisualKit.cs` in place, and a non-blank 1280x720
+  PNG from `unity-capture` before any model run.

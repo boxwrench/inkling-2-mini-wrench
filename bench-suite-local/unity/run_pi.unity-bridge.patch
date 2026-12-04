@@ -1,0 +1,49 @@
+diff --git a/bench-suite-local/run_pi.sh b/bench-suite-local/run_pi.sh
+--- a/bench-suite-local/run_pi.sh
++++ b/bench-suite-local/run_pi.sh
+@@ -74,7 +74,7 @@
+     pymovie) prompt="$ENV_NOTE"$'\n\n'"$(cat "$SUITE/tasks/pymovie/prompt.txt")";;
+     # T32-derived 3D task: Python 3D animated pagoda movie with sound (no generative models)
+     pymovie3d) prompt="$ENV_NOTE"$'\n\n'"$(cat "$SUITE/pymovie3d/prompt.txt")";;
+-    # Unity pagoda: warm URP template copied to ./project; batch-mode wrappers on PATH, ShotTool.cs in Assets/Editor (see bench-suite-local/unity/README.md)
++    # Unity pagoda: warm URP template copied to ./project; live-bridge tools on PATH, ShotTool.cs + VisualKit.cs in Assets/Editor (see bench-suite-local/unity/README.md)
+     unity_pagoda) prompt="$ENV_NOTE"$'\n\n'"$(cat "$ROOT/bench-suite-local/unity/prompt_unity_pagoda.txt")"
+                 UNITY_TEMPLATE="$HOME/models/unity-templates/pagoda-urp"
+                 if [ ! -d "$UNITY_TEMPLATE" ]; then log "unity_pagoda: template not found at $UNITY_TEMPLATE - run bench-suite-local/unity/setup-template.sh first"; return 1; fi
+@@ -82,7 +82,8 @@
+                 if command -v rsync >/dev/null 2>&1; then rsync -a --exclude Library --exclude Logs --exclude Temp "$UNITY_TEMPLATE/" "$d/project/"; else cp -a "$UNITY_TEMPLATE/." "$d/project/"; fi
+                 export PATH="$ROOT/bench-suite-local/unity/tools:$PATH"
+                 mkdir -p "$d/project/Assets/Editor"
+-                if [ -f "$ROOT/bench-suite-local/unity/ShotTool.cs" ]; then cp "$ROOT/bench-suite-local/unity/ShotTool.cs" "$d/project/Assets/Editor/ShotTool.cs"; fi;;
++                if [ -f "$ROOT/bench-suite-local/unity/ShotTool.cs" ]; then cp "$ROOT/bench-suite-local/unity/ShotTool.cs" "$d/project/Assets/Editor/ShotTool.cs"; fi
++                if [ -f "$ROOT/bench-suite-local/unity/VisualKit.cs" ]; then cp "$ROOT/bench-suite-local/unity/VisualKit.cs" "$d/project/Assets/Editor/VisualKit.cs"; fi;;
+   esac
+   case $a in
+     cad_t1|cad_sc_t1) grade="$PY $CAP_DIR/cad/hidden/check_cad.py bracket";;  cad_t2|cad_sc_t2) grade="$PY $CAP_DIR/cad/hidden/check_cad.py enclosure";;
+@@ -163,6 +164,7 @@
+ for a in $ARMS; do
+   iso="$ISO_BASE/$(head -c 6 /dev/urandom | od -An -tx1 | tr -d ' \n')"; d="$iso/work"; mkdir -p "$d/sessions"
+   arm_setup "$d" "$a" || { rm -rf "$iso"; continue; }
++  if [ "$a" = unity_pagoda ]; then if ! unity-live-start "$d/project"; then log "unity_pagoda: live Editor did not become READY - aborting arm"; unity-live-stop "$d/project" >/dev/null 2>&1 || true; rm -rf "$iso"; continue; fi; fi
+   [ "${GUIDE:-0}" = 1 ] && { GD="$CAP_DIR/${GUIDE_DIR:-guidance}"; cp "$GD/AGENTS.md" "$d/"; cp -r "$GD/toolkit" "$d/"
+     # vision runs only (PI_EXT set): keep the model's own look-and-check renders small (owner, 2026-12-02)
+     [ -n "${PI_EXT:-}" ] && cat >> "$d/AGENTS.md" <<'VNOTE'
+@@ -262,8 +264,8 @@
+ To look at a page, run `chrome-shot <file.html> <out.png> [seconds] [WxH]` (it serves the folder over local HTTP and screenshots with the checker's GPU flags, printing console errors) and read the PNG; do not trust headless Chrome screenshots alone. Headless Chrome renders in software, so heavy scenes are slow: look at a small size first (for example 640x360), and also check the very first frame the page shows on load (use 1 second).
+ LNOTE
+     ;; esac
+-    # Unity pagoda: tools note (bench-suite-local/unity/agents-note-unity.md)
+-    case "$a" in unity_pagoda) cat "$ROOT/bench-suite-local/unity/agents-note-unity.md" >> "$d/AGENTS.md" ;; esac
++    # Unity pagoda: live-bridge tools note (bench-suite-local/unity/agents-note-unity-live.md)
++    case "$a" in unity_pagoda) cat "$ROOT/bench-suite-local/unity/agents-note-unity-live.md" >> "$d/AGENTS.md" ;; esac
+   }
+   # owner's starter kits (blender|cad|godot, copied from Nimo): KIT=<name> puts it in ./kit and points AGENTS.md at it
+   if [ -n "${KIT:-}" ] && [ -d "$ROOT/bench-suite-local/kits/$KIT" ]; then
+@@ -333,6 +335,7 @@
+     log "$a exit $rc wall $((t1-t0))s"
+   fi
+   [ -f "$d/sync_solidcraft.sh" ] && (cd "$d" && bash sync_solidcraft.sh >/dev/null 2>&1)
++  if [ "$a" = unity_pagoda ]; then unity-live-stop "$d/project" >/dev/null 2>&1 || true; fi
+   if [ "$REVISE" = 1 ]; then
+     rm -rf "$d"; rmdir "$iso"
+   else
