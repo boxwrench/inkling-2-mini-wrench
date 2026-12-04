@@ -158,7 +158,7 @@ run_scene_check(){  # $1=dir; scene arms have no hidden grader, the local checke
   esac
 }
 
-curl -sf -m5 "$MODEL_URL/models" >/dev/null || { log "model server $MODEL_URL not reachable"; exit 1; }
+curl -sf -m5 ${MODEL_API_KEY:+-H "Authorization: Bearer $MODEL_API_KEY"} "$MODEL_URL/models" >/dev/null || { log "model server $MODEL_URL not reachable"; exit 1; }   # MODEL_API_KEY: optional bearer key (e.g. Radiance)
 log "=== capability (pi) $LABEL  model: $PROVIDER/$MODEL_ID  thinking: $THINKING  arms: $ARMS  revise: $REVISE"
 for a in $ARMS; do
   iso="$ISO_BASE/$(head -c 6 /dev/urandom | od -An -tx1 | tr -d ' \n')"; d="$iso/work"; mkdir -p "$d/sessions"
