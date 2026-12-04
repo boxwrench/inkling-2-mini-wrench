@@ -1,0 +1,33 @@
+#!/usr/bin/env bash
+# unity-batch <project_folder> [extra editor args...]
+# Runs the Unity Editor in batch mode with -quit (menu-less): no GUI, no sign-in.
+# Pass extra args through, e.g. to run your own static method:
+#   unity-batch project -executeMethod MyBuild.Build
+# The editor is started directly; the `unity` pipeline CLI is not used (it needs a sign-in).
+# Owner: chmod +x bench-suite-local/unity/tools/unity-shot bench-suite-local/unity/tools/unity-batch
+set -u
+
+UNITY_EDITOR="${UNITY_EDITOR:-$HOME/Unity/Hub/Editor/6000.0.85f2/Editor/Unity}"
+TIMEOUT="${UNITY_SHOT_TIMEOUT:-600}"
+
+if [ $# -lt 1 ]; then
+  echo "usage: unity-batch <project_folder> [extra editor args...]" >&2
+  exit 2
+fi
+PROJECT="$1"; shift
+if [ ! -d "$PROJECT" ]; then echo "unity-batch: project folder not found: $PROJECT" >&2; exit 2; fi
+if [ ! -x "$UNITY_EDITOR" ]; then echo "unity-batch: editor not found: $UNITY_EDITOR" >&2; exit 2; fi
+
+LOGFILE="./unity-batch.log"
+
+timeout "$TIMEOUT" "$UNITY_EDITOR" -batchmode -quit -projectPath "$PROJECT" \
+  -logFile "$LOGFILE" "$@"
+RC=$?
+
+if [ $RC -ne 0 ]; then
+  echo "unity-batch: failed (exit $RC). Script errors (error CS) in $LOGFILE:" >&2
+  grep "error CS" "$LOGFILE" 2>/dev/null >&2 || tail -n 15 -- "$LOGFILE" 2>/dev/null >&2 || true
+  exit $RC
+fi
+echo "unity-batch: ok (log $LOGFILE)"
+exit 0

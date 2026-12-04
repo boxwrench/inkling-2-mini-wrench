@@ -1,0 +1,61 @@
+--- a/bench-suite-local/run_pi.sh
++++ b/bench-suite-local/run_pi.sh
+@@ -16,9 +16,9 @@
+ # wall/continues/stats plus a pass1/pass2 breakdown; <arm>/pass1/run.json the pass-1 record.
+ set -u
+ CAP_DIR="$(cd "$(dirname "$0")" && pwd)/capability"; SUITE="$(cd "$CAP_DIR/.." && pwd)"; ROOT="$(cd "$SUITE/.." && pwd)"
+-export PATH="$ROOT/tools/bin:$PATH"  # local OpenSCAD 2021.01 wrapper (T33a)
++export PATH="$ROOT/tools/bin:$HOME/.local/bin:$PATH"  # local OpenSCAD wrapper (T33a); unity CLI (unity_pagoda)
+ MODEL_ID="${MODEL_ID:?set MODEL_ID (the id in the pi agent models.json)}"; LABEL="${LABEL:?set LABEL}"
+-ALL="cad_t1 cad_sc_t1 bl_t1 gd_t1 bl_fix cad_t2 cad_sc_t2 bl_t2 gd_t2 cad_t3 cad_sc_t3 gd_t3 bl_t3"
++ALL="cad_t1 cad_sc_t1 bl_t1 gd_t1 bl_fix cad_t2 cad_sc_t2 bl_t2 gd_t2 cad_t3 cad_sc_t3 gd_t3 bl_t3 unity_pagoda"
+ ARMS="${ARMS:-$ALL}"; OUT="${OUT:-$ROOT/bench-runs/capability/$LABEL-$(date +%Y%m%d-%H%M)}"; mkdir -p "$OUT"
+ PI_BIN="${PI_BIN:-${PI:-pi}}"; PI_AGENT_DIR="${PI_AGENT_DIR:-}"; PROVIDER="${PROVIDER:-local}"; PY="${PY:-$HOME/.venvs/bench/bin/python}"
+ THINKING="${THINKING:-high}"; PI_TOOLS="${PI_TOOLS:-}"; export GODOT="${GODOT:-godot}"
+@@ -45,6 +45,7 @@
+     shader_cottage) t=sc_t1; cap=1200;;
+     shader_space) t=ss_t1; cap=1200;;
+     pymovie) t=pymovie; cap=5400;;
++    unity_pagoda) t=unity_pagoda; cap=5400;;
+     *) log "unknown arm $a"; return 1;;
+   esac
+   case $a in
+@@ -70,6 +71,12 @@
+                 mkdir -p "$d/vendor"; cp "$ROOT/benchmarks/quality/vendor/three.module.min.js" "$d/vendor/";;
+     # T32 derived task: Python 2D animated pagoda movie with sound (no generative models)
+     pymovie) prompt="$ENV_NOTE"$'\n\n'"$(cat "$SUITE/tasks/pymovie/prompt.txt")";;
++    # Unity pagoda: warm URP template copied to ./project (editor opened before pi; see bench-suite-local/unity/README.md)
++    unity_pagoda) prompt="$ENV_NOTE"$'\n\n'"$(cat "$ROOT/bench-suite-local/unity/prompt_unity_pagoda.txt")"
++                UNITY_TEMPLATE="$HOME/models/unity-templates/pagoda-urp"
++                if [ ! -d "$UNITY_TEMPLATE" ]; then log "unity_pagoda: template not found at $UNITY_TEMPLATE - run bench-suite-local/unity/setup-template.sh first"; return 1; fi
++                mkdir -p "$d/project"
++                if command -v rsync >/dev/null 2>&1; then rsync -a --exclude Library --exclude Logs --exclude Temp "$UNITY_TEMPLATE/" "$d/project/"; else cp -a "$UNITY_TEMPLATE/." "$d/project/"; fi;;
+   esac
+   case $a in
+     cad_t1|cad_sc_t1) grade="$PY $CAP_DIR/cad/hidden/check_cad.py bracket";;  cad_t2|cad_sc_t2) grade="$PY $CAP_DIR/cad/hidden/check_cad.py enclosure";;
+@@ -79,6 +86,7 @@
+     bl_fix) grade="blender -b --factory-startup -P $CAP_DIR/blender/hidden/check_blender.py -- fix";;
+     gd_t1) grade="bash $CAP_DIR/godot/hidden/check_godot.sh controller";; gd_t2) grade="bash $CAP_DIR/godot/hidden/check_godot.sh game";;
+     gd_t3) grade="bash $CAP_DIR/godot/hidden/check_godot.sh pagoda";;
++    unity_pagoda) grade="python3 $ROOT/bench-suite-local/unity/check_unity_pagoda.py";;
+   esac
+   [ -n "${CAP:-}" ] && cap=$CAP; return 0
+ }
+@@ -137,6 +145,8 @@
+       log "   scene checker: $(grep -E '^scene-check:' "$1/scene_checker.log" | tail -1)";;
+     pymovie) "$PY" "$ROOT/bench-suite-local/pymovie/check_pymovie.py" "$1" > "$1/pymovie_checker.log" 2>&1
+       log "   pymovie checker: $(grep -E '^pymovie-check:' "$1/pymovie_checker.log" | tail -1)";;
++    unity_pagoda) python3 "$ROOT/bench-suite-local/unity/check_unity_pagoda.py" "$1" > "$1/unity_checker.log" 2>&1
++      log "   unity checker: $(grep -E '^unity-check:' "$1/unity_checker.log" | tail -1)";;
+   esac
+ }
+ 
+@@ -244,6 +254,8 @@
+ To look at a page, run `chrome-shot <file.html> <out.png> [seconds] [WxH]` (it serves the folder over local HTTP and screenshots with the checker's GPU flags, printing console errors) and read the PNG; do not trust headless Chrome screenshots alone. Headless Chrome renders in software, so heavy scenes are slow: look at a small size first (for example 640x360), and also check the very first frame the page shows on load (use 1 second).
+ LNOTE
+     ;; esac
++    # Unity pagoda: tools note (bench-suite-local/unity/agents-note-unity.md)
++    case "$a" in unity_pagoda) cat "$ROOT/bench-suite-local/unity/agents-note-unity.md" >> "$d/AGENTS.md" ;; esac
+   }
+   # owner's starter kits (blender|cad|godot, copied from Nimo): KIT=<name> puts it in ./kit and points AGENTS.md at it
+   if [ -n "${KIT:-}" ] && [ -d "$ROOT/bench-suite-local/kits/$KIT" ]; then

@@ -1,0 +1,7 @@
+Build an explorable pagoda garden in Unity that someone would want to walk around at dusk.
+
+Picture it: a five-tier pagoda in red lacquer with dark tiled roofs whose eaves sweep out and turn up at the corners, warm lanterns glowing under every eave, standing on a stone platform at the top of a short flight of steps. Around it a small garden: a pond that reflects the lanterns, a stone path from the shore to the steps, a few pines and maples, stone lanterns along the path, a torii gate at the start of the path. The sky is late dusk, deep blue overhead fading to orange at the horizon, with the sun just down; the scene is lit mostly by the lanterns and a cool sky.
+
+Sizes (1 unit = 1 m): pagoda about 30 m tall and 12 m wide at the base, platform 1.5 m high, torii about 6 m tall, pines 8 to 12 m, the whole garden about 80 m across. Eye height 1.7 m.
+
+Deliver, saved in the project: the scene `Assets/Scenes/PagodaGarden.unity` with the walk camera starting at the torii looking up the path; `Captures/turntable.png` of the pagoda; three shots in `Captures/` (from the torii, from the pond's edge, looking up from the steps); and `README.md` in this folder saying what you built, what works and what does not.

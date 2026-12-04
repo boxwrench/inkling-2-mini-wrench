@@ -1,0 +1,73 @@
+#!/usr/bin/env bash
+# unity-shot <project_folder> <scene_path_inside_project> <out.png> [WxH] [--pos x,y,z --look x,y,z]
+# Renders one frame of the scene with the Unity Editor in batch mode (ShotTool.Shot).
+# The editor is started directly; the `unity` pipeline CLI is not used (it needs a sign-in).
+# Usage: unity-shot project Assets/Scenes/PagodaGarden.unity Captures/shot_torii.png 1280x720 --pos 0,2,6 --look 0,3,0
+# Owner: chmod +x bench-suite-local/unity/tools/unity-shot bench-suite-local/unity/tools/unity-batch
+set -u
+
+UNITY_EDITOR="${UNITY_EDITOR:-$HOME/Unity/Hub/Editor/6000.0.85f2/Editor/Unity}"
+TIMEOUT="${UNITY_SHOT_TIMEOUT:-600}"
+
+if [ $# -lt 3 ]; then
+  echo "usage: unity-shot <project_folder> <scene_path_inside_project> <out.png> [WxH] [--pos x,y,z --look x,y,z]" >&2
+  exit 2
+fi
+PROJECT="$1"; SCENE="$2"; OUTPNG="$3"; shift 3
+
+W=1280; H=720; POS=""; LOOK=""
+if [ $# -gt 0 ]; then
+  case "$1" in
+    [0-9]*x[0-9]*)
+      W="${1%%x*}"; H="${1##*x}"; shift ;;
+    --pos|--look) ;;
+    *) echo "unity-shot: bad size '$1' (want WxH)" >&2; exit 2 ;;
+  esac
+fi
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --pos)  [ $# -ge 2 ] || { echo "unity-shot: --pos needs x,y,z" >&2; exit 2; }; POS="$2"; shift 2 ;;
+    --look) [ $# -ge 2 ] || { echo "unity-shot: --look needs x,y,z" >&2; exit 2; }; LOOK="$2"; shift 2 ;;
+    *) echo "unity-shot: unknown arg '$1'" >&2; exit 2 ;;
+  esac
+done
+case "$W" in *[!0-9]*|"") echo "unity-shot: bad width '$W'" >&2; exit 2 ;; esac
+case "$H" in *[!0-9]*|"") echo "unity-shot: bad height '$H'" >&2; exit 2 ;; esac
+if [ ! -d "$PROJECT" ]; then echo "unity-shot: project folder not found: $PROJECT" >&2; exit 2; fi
+if [ ! -x "$UNITY_EDITOR" ]; then echo "unity-shot: editor not found: $UNITY_EDITOR" >&2; exit 2; fi
+
+SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+SHOT_SRC="$SCRIPT_DIR/../ShotTool.cs"
+EDITOR_DIR="$PROJECT/Assets/Editor"
+if [ ! -f "$EDITOR_DIR/ShotTool.cs" ]; then
+  if [ ! -f "$SHOT_SRC" ]; then echo "unity-shot: ShotTool.cs not found: $SHOT_SRC" >&2; exit 2; fi
+  mkdir -p "$EDITOR_DIR"
+  cp "$SHOT_SRC" "$EDITOR_DIR/ShotTool.cs"
+fi
+
+# Absolute output path so ShotTool writes exactly where the caller asked.
+case "$OUTPNG" in
+  /*) OUT_ABS="$OUTPNG" ;;
+  *)  OUT_ABS="$PWD/$OUTPNG" ;;
+esac
+LOGFILE="$(dirname -- "$OUT_ABS")/unity-shot.log"
+mkdir -p "$(dirname -- "$OUT_ABS")"
+
+ARGS=(-shotScene "$SCENE" -shotOut "$OUT_ABS" -shotW "$W" -shotH "$H")
+[ -n "$POS" ] && ARGS+=(-shotPos "$POS")
+[ -n "$LOOK" ] && ARGS+=(-shotLook "$LOOK")
+
+timeout "$TIMEOUT" "$UNITY_EDITOR" -batchmode -quit -projectPath "$PROJECT" \
+  -logFile "$LOGFILE" -executeMethod ShotTool.Shot "${ARGS[@]}"
+RC=$?
+
+if [ $RC -eq 0 ] && [ -s "$OUT_ABS" ]; then
+  echo "unity-shot: wrote $OUTPNG"
+  exit 0
+fi
+echo "unity-shot: failed (exit $RC). Last lines of log ($LOGFILE):" >&2
+tail -n 15 -- "$LOGFILE" 2>/dev/null >&2 || true
+echo "--- script errors (error CS) ---" >&2
+grep "error CS" "$LOGFILE" 2>/dev/null >&2 || true
+if [ $RC -eq 0 ]; then RC=1; fi
+exit $RC
