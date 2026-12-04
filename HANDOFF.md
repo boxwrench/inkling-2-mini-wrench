@@ -212,3 +212,11 @@ Report page v2 rebuilt once to `bench-runs/capability/t27-report-v2.html` (131 l
 Open items unchanged: T38 bl eye-only (no auto grade), T38 bl EPIPE cause not confirmed, T40 main-scene failure, kit-vs-no-kit confounded, no `medium`/`high` follow-ups without owner.
 - **T46-T48 (2026-12-03):** showpiece high vs low, stop wording fix (floor2/v2), shader cottage and an Ember reference run are on the hosted page and in ledger E060-E062. Ratio sweep (30/70/90 phases, floor) still untested.
 - **Production insights** are kept in `PRODUCTION-INSIGHTS.md` (what to adopt, caveats, to-do, open questions, dated log). Add to it as results land.
+
+## Status 2026-12-03/04 – Qwen4
+
+- `qwen4/` folder: `FACTS.md` (model card facts), `PLAN.md` / `README.md` / `RESULTS-TEMPLATE.md` (plan and template), `NOTES.md` (dated entries), `configs/` (`pi-models.json`, `qwen4-low.cordis.yml`), `scripts/` (`start-qwen4.sh`, `smoke.py`, `depth-curve.py`, `run-qwen4-*.sh`), `results/` (`setup-log.md`, `speed.md`, `runs-low.md`, `byeye.md`, `RESULTS.md`, smoke and depth-curve jsonl, `logs/`, pi-iso work dirs, `systemd-run-*.txt`), plus `ember/` prompts and outputs.
+- Servers: started by the owner's assistant as transient units `qwen4-bench` on port 18497 and `qwen4-bench2` on 18498, stopped by `systemctl --user stop` (as stated in setup-log and bench logs; no bench was run in this docs task).
+- Ledger rows added: E064 (setup and same-method depth curve) and E065 (five low-effort pi runs with S4r) in `LOOM-LEDGER.md` and `EXPERIMENTS.md`; insights in `PRODUCTION-INSIGHTS.md`; notes in `qwen4/NOTES.md`. Evidence files are named in each row.
+- High-effort runs in progress when `qwen4/results/runs-low.md` was written: Qwen showpiece at high (GPU 0), and shader space, lighthouse, voxel pagoda, shader cottage at high with more generous caps (GPU 1). Logs `qwen4/results/logs/q4-shader-space-S4r-high.log` and `q4-showpiece-S4r-high.log` have no `.done` file at last check. Results not recorded; do not invent them.
+- Open decisions for the owner: separate repo for Qwen or keep on the existing page; a Loom port for Qwen4; a HIP/ROCm build; a DSH leg (config composes, no DSH task run yet).

@@ -74,6 +74,7 @@ code{font-family:var(--font-mono);font-size:.88em;background:color-mix(in srgb,v
 <nav class="tabs" role="tablist" aria-label="Sections">
   <button role="tab" id="t-best" aria-controls="best" aria-selected="true">Best output</button>
   <button role="tab" id="t-recent" aria-controls="recent" aria-selected="false">Recent runs &amp; comparisons</button>
+  <button role="tab" id="t-qwen4" aria-controls="qwen4" aria-selected="false">Qwen4 vs Inkling</button>
 </nav>
 
 <!-- ======================= TAB 1 ======================= -->
@@ -346,6 +347,100 @@ code{font-family:var(--font-mono);font-size:.88em;background:color-mix(in srgb,v
   <p>The scripts, run notes, ledger and harness tools are in <a href="https://github.com/boxwrench/inkling-2-mini-wrench">boxwrench/inkling-2-mini-wrench</a>. Start with <code>README.md</code>, then <code>LOOM-LEDGER.md</code> and <code>T37-T40-NOTES.md</code>. Model weights, the pi adapter and the drafter are <em>not</em> in the repo; get them from their own authors.</p>
 </section>
 
+<!-- ======================= TAB 3 ======================= -->
+<section class="panel" id="qwen4" role="tabpanel" aria-labelledby="t-qwen4" hidden>
+  <h2>Qwen4 vs Inkling</h2>
+  <p>Qwen4-35B-A3B (35B total, 3B active, hybrid linear attention, Apache-2.0) run through llama.cpp on the same R9700, with the same pi harness, the same briefs and the same budget clock as the Inkling runs below. One run each. Read this as a signal, not a ranking.</p>
+
+  <h3>Speed</h3>
+  <div class="tablewrap"><table>
+    <thead><tr><th>Prompt tokens (about)</th><th>Inkling decode tok/s</th><th>Qwen4 decode tok/s</th><th>Inkling cold TTFT</th><th>Qwen4 cold TTFT</th></tr></thead>
+    <tbody>
+      <tr><td>near 0 (150)</td><td class="num">115.0</td><td class="num">75.5</td><td class="num">0.15 s</td><td class="num">0.35 s</td></tr>
+      <tr><td>about 9.5K</td><td class="num">102.1</td><td class="num">73.7</td><td class="num">2.11 s</td><td class="num">4.05 s</td></tr>
+      <tr><td>about 38K</td><td class="num">72.8</td><td class="num">73.4</td><td class="num">9.26 s</td><td class="num">16.74 s</td></tr>
+      <tr><td>about 75K</td><td class="num">61.6</td><td class="num">67.9</td><td class="num">21.73 s</td><td class="num">37.65 s</td></tr>
+      <tr><td>about 120K</td><td class="num">46.5</td><td class="num">63.8</td><td class="num">42.27 s</td><td class="num">69.19 s</td></tr>
+    </tbody></table></div>
+  <p>Qwen&rsquo;s decode barely falls with context (about 75 to 64 tok/s across the whole window), while Inkling starts far faster and falls to 46.5 tok/s at 120K, so the lines cross near 38K and Qwen decodes about 37% faster at 120K. Inkling&rsquo;s cold prefill is about 1.6 to 2.1 times faster at every depth (for example 42 s against 69 s at 120K). These numbers mix runtime and model (Loom, a hand-tuned runtime, against llama.cpp-Vulkan, a general one), and for a session that mostly sits between 50K and 100K context decode is roughly even to slightly in Qwen&rsquo;s favour while prefill favours Inkling, with prompt caching reducing how often prefill matters.</p>
+
+  <h3>Task runs (low effort, one run each)</h3>
+  <div class="grid">
+    <article class="card">
+      <video class="media" controls preload="metadata" poster="assets/qwen4/lighthouse-day.jpg" playsinline><source src="assets/qwen4/lighthouse.mp4" type="video/mp4"></video>
+      <img class="media" src="assets/qwen4/lighthouse-night.jpg" alt="Qwen4 lighthouse at night with stars and a dark sea" loading="lazy">
+      <div class="body">
+        <h3>Lighthouse</h3>
+        <div><span class="tag pass">checker 8/8</span><span class="tag">low effort</span></div>
+        <p class="prompt">Brief, verbatim: &ldquo;Create a single self-contained HTML file with a real-time 3D scene in three.js: a lighthouse on a rocky island surrounded by an animated ocean. Waves roll and break against the rocks, the lighthouse beam sweeps across the water, and the sky moves from sunset into night with stars. The camera slowly orbits the island, and the user can also drag to orbit and scroll to zoom. Make it beautiful and atmospheric, fill the window, and run smoothly.&rdquo;</p>
+        <p>By eye: sunset sky with a bright sun glow, a red-and-white striped lighthouse with a lit lamp on a low-poly rocky island, white foam around the rocks, rolling waves, and a night frame with stars, a moon and a dark sea.</p>
+        <p class="facts">585 s wall · checker 8/8 · 10 screenshots viewed</p>
+        <a class="btn" href="assets/live/qwen4-lighthouse/index.html">Open it live</a>
+      </div>
+    </article>
+    <article class="card">
+      <video class="media" controls preload="metadata" poster="assets/qwen4/cottage.jpg" playsinline><source src="assets/qwen4/cottage.mp4" type="video/mp4"></video>
+      <div class="body">
+        <h3>Shader cottage</h3>
+        <div><span class="tag pass">checker 7/7</span><span class="tag">low effort</span></div>
+        <p class="prompt">Brief, verbatim: &ldquo;Make a single self-contained index.html that draws a full-screen WebGL fragment shader scene: a small cottage on a rocky coast at sunset, with an animated ocean, drifting clouds and warm glowing windows. Everything is drawn by the shader (no models, no external images or files). Make the best possible scene you can that is striking and beautiful; you can call vision to observe and adjust. The camera drifts slowly; mouse drag looks around and scroll zooms.&rdquo;</p>
+        <p>By eye: a proper cottage (roof, chimney, door, glowing windows) on a rocky islet, ocean ripples, sun glow, clouds and foam.</p>
+        <p class="facts">736 s wall · checker 7/7 · 12 screenshots viewed</p>
+        <a class="btn" href="assets/live/qwen4-cottage/index.html">Open it live</a>
+      </div>
+    </article>
+    <article class="card">
+      <video class="media" controls preload="metadata" poster="assets/qwen4/space.jpg" playsinline><source src="assets/qwen4/space.mp4" type="video/mp4"></video>
+      <div class="body">
+        <h3>Shader space</h3>
+        <div><span class="tag pass">checker 7/7</span><span class="tag">low effort</span></div>
+        <p class="prompt">Brief, verbatim: &ldquo;Make a single self-contained index.html that draws a full-screen WebGL fragment shader scene: a fantasy space scene with a giant ringed planet, a glowing nebula, a few floating crystal islands, a small ship drifting past, and twinkling stars. Everything is drawn by the shader (no models, no external images or files). Make the best possible scene you can that is striking and beautiful; you can call vision to observe and adjust. The camera drifts slowly; mouse drag looks around and scroll zooms.&rdquo;</p>
+        <p>By eye: a swirling ringed planet, a purple nebula, floating rocks with crystals, a small ship and stars, all five items in the brief.</p>
+        <p class="facts">496 s wall · checker 7/7 · 10 screenshots viewed</p>
+        <a class="btn" href="assets/live/qwen4-space/index.html">Open it live</a>
+      </div>
+    </article>
+    <article class="card">
+      <img class="media" src="assets/qwen4/voxel.jpg" alt="Qwen4 five-tier voxel pagoda with teal roofs on a green island" loading="lazy">
+      <div class="body">
+        <h3>Voxel pagoda</h3>
+        <div><span class="tag pass">checker 7/7</span><span class="tag">low effort</span></div>
+        <p class="prompt">Brief, verbatim: &ldquo;create a 3d voxel pagoda, you can call vision to observe and adjust. make the best possible scen you can that is striking and beautiful in 3d&rdquo;</p>
+        <p>By eye: a five-tier voxel pagoda with teal roofs and red bands, lanterns, pines, a glowing moon and a green island. Fairly dark overall.</p>
+        <p class="facts">833 s wall · checker 7/7 · 20 screenshots viewed</p>
+        <a class="btn" href="assets/live/qwen4-voxel/index.html">Open it live</a>
+      </div>
+    </article>
+    <article class="card wide">
+      <video class="media" controls preload="metadata" poster="assets/qwen4/showpiece-low.jpg" playsinline><source src="assets/qwen4/showpiece-low.mp4" type="video/mp4"></video>
+      <div class="body">
+        <h3>Dusk pagoda showpiece</h3>
+        <div><span class="tag pass">checker 7/7</span><span class="tag">low effort</span></div>
+        <p class="prompt">Brief (abridged): a four-tier pagoda of white sheet metal on a cliff at dusk, perforated glowing bands, a huge moon, cranes, cherry trees, a torii gate and koi pond, everything generated in code. <a href="https://github.com/boxwrench/inkling-2-mini-3d-coder/blob/main/bench-suite-local/showpiece/ps_t1.md">Full brief in the repo.</a></p>
+        <p>By eye: four rounded white slabs with a fine perforation grid, thin upturned eaves, a ringed spire, a huge glowing moon, layered blue ridges, a cloud sea, red torii and stairs, stone lanterns, a red arched bridge, cherry trees, pines and petals. Pond and koi hard to read, waterfall not visible in the first frame.</p>
+        <p class="facts">2,266 s wall · checker 7/7 · 25 screenshots viewed</p>
+        <a class="btn" href="assets/live/qwen4-showpiece-low/index.html">Open it live</a>
+      </div>
+    </article>
+  </div>
+
+  <h3>Qwen against Inkling on the same briefs</h3>
+  <div class="tablewrap"><table>
+    <thead><tr><th>Task</th><th>Qwen4 (low, one run)</th><th>Inkling (one run each)</th></tr></thead>
+    <tbody>
+      <tr><td>Lighthouse</td><td>585 s, 8/8</td><td>floor/status clock arms at low: 459 to 1,131 s, 7/8 or 8/8</td></tr>
+      <tr><td>Shader cottage</td><td>736 s, 7/7</td><td>clock runs 555 s (7/7) and 1,113 s (6/7); no-clock 1,200 s cap (6/7)</td></tr>
+      <tr><td>Shader space</td><td>496 s, 7/7</td><td>1,067 s 7/7 (pink pattern); 1,156 s 7/7 (planet); 382 s 4/7 (black screen)</td></tr>
+      <tr><td>Voxel pagoda</td><td>833 s, 7/7</td><td>low 187 s 4/7 (before the screenshot tool and clock); high 3,217 s 7/7</td></tr>
+      <tr><td>Dusk showpiece</td><td>2,266 s, 7/7</td><td>low 3,601 s cap 7/7; high 2,386 s 6/7; low with end-of-run lines 1,902 s 6/7</td></tr>
+    </tbody></table></div>
+  <p>Different model, runtime (llama.cpp Vulkan against the Loom runtime) and quantisation; one run each.</p>
+
+<div id="qwen4-high-runs"><!-- HIGH-RUNS-GO-HERE: high-effort showcase runs --></div>
+
+  <div class="note warn"><strong>Limits.</strong> n=1 throughout; Qwen is a newer, different model. Checker counts do not see content. The Qwen shaders are heavy (about 1 second per frame in software-rendered Chrome, fine on a GPU). Inkling numbers come from earlier ledger rows; Qwen is not on Loom (no Loom program exists for it).</div>
+</section>
+
 <footer>
   <p>Code is Apache-2.0, text, notes and results are CC BY 4.0 (see <code>LICENSE</code> and <code>LICENSE-docs</code>). Unofficial work. Based on Inkling 2 Mini by Thinking Machines Lab, the CCORE Inkling 2 Mini 3D Coder fine-tune and the harness-hub pi adapter. Not affiliated with or endorsed by Thinking Machines Lab, AMD or CCORE. Model outputs shown here are subject to the base model's acceptable-use policy.</p>
 </footer>
@@ -353,7 +448,7 @@ code{font-family:var(--font-mono);font-size:.88em;background:color-mix(in srgb,v
 
 <script>
 (function(){
-  var tabs=[["best","t-best"],["recent","t-recent"]];
+  var tabs=[["best","t-best"],["recent","t-recent"],["qwen4","t-qwen4"]];
   function show(id){
     tabs.forEach(function(t){
       var p=document.getElementById(t[0]),b=document.getElementById(t[1]),on=t[0]===id;
@@ -363,7 +458,7 @@ code{font-family:var(--font-mono);font-size:.88em;background:color-mix(in srgb,v
   }
   tabs.forEach(function(t){document.getElementById(t[1]).addEventListener("click",function(){
     show(t[0]);try{history.replaceState(null,"","#"+t[0])}catch(e){location.hash=t[0]}})});
-  function fromHash(){var h=location.hash.slice(1);show(h==="recent"?"recent":"best")}
+  function fromHash(){var h=location.hash.slice(1);show((h==="recent"||h==="qwen4")?h:"best")}
   window.addEventListener("hashchange",fromHash);fromHash();
 })();
 </script>

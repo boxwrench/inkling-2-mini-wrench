@@ -1,0 +1,435 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Astral Ring</title>
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;background:#000;}
+  canvas{display:block;width:100vw;height:100vh;}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script>
+const canvas = document.getElementById('c');
+const gl = canvas.getContext('webgl', {antialias:false, preserveDrawingBuffer:true});
+
+const VS = `attribute vec2 p; void main(){ gl_Position = vec4(p,0.,1.); }`;
+
+const FS = `
+precision highp float;
+uniform vec2 uRes;
+uniform float uTime;
+uniform vec2 uRot;   // yaw, pitch from mouse
+uniform float uZoom; // fov scale
+
+#define MAX_STEPS 90
+#define MAX_DIST 400.0
+
+// ---------- noise ----------
+float hash13(vec3 p){ p=fract(p*0.3183099+.1); p*=17.0; return fract(p.x*p.y*p.z*(p.x+p.y+p.z)); }
+float hash12(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
+
+float noise3(vec3 x){
+  vec3 i=floor(x), f=fract(x); f=f*f*(3.0-2.0*f);
+  return mix(mix(mix(hash13(i+vec3(0,0,0)),hash13(i+vec3(1,0,0)),f.x),
+                 mix(hash13(i+vec3(0,1,0)),hash13(i+vec3(1,1,0)),f.x),f.y),
+             mix(mix(hash13(i+vec3(0,0,1)),hash13(i+vec3(1,0,1)),f.x),
+                 mix(hash13(i+vec3(0,1,1)),hash13(i+vec3(1,1,1)),f.x),f.y),f.z);
+}
+float fbm3(vec3 p){
+  float a=0.5, s=0.0;
+  for(int i=0;i<4;i++){ s+=a*noise3(p); p=p*2.13+vec3(1.7); a*=0.5; }
+  return s;
+}
+mat2 rot2(float a){ float c=cos(a),s=sin(a); return mat2(c,-s,s,c); }
+
+// ---------- SDF primitives ----------
+float sdSphere(vec3 p, float r){ return length(p)-r; }
+float sdEllipsoid(vec3 p, vec3 r){ float k0=length(p/r); float k1=length(p/(r*r)); return k0*(k0-1.0)/k1; }
+float sdOcta(vec3 p, float s){ p=abs(p); return (p.x+p.y+p.z-s)*0.57735; }
+float sdBox(vec3 p, vec3 b){ vec3 q=abs(p)-b; return length(max(q,0.0))+min(max(q.x,max(q.y,q.z)),0.0); }
+float sdCapsule(vec3 p, vec3 a, vec3 b, float r){
+  vec3 pa=p-a, ba=b-a; float h=clamp(dot(pa,ba)/dot(ba,ba),0.0,1.0);
+  return length(pa-ba*h)-r;
+}
+float smin(float a,float b,float k){ float h=clamp(0.5+0.5*(b-a)/k,0.0,1.0); return mix(b,a,h)-k*h*(1.0-h); }
+
+// ---------- scene ----------
+vec3 PLANET_C = vec3(38.0, 6.0, -95.0);
+float PLANET_R = 34.0;
+
+// planet tilt for rings
+const float RING_TILT = 1.05;
+vec3 planetLocal(vec3 p){
+  vec3 q = p - PLANET_C;
+  q.yz = rot2(RING_TILT) * q.yz;
+  return q;
+}
+vec3 ringDir(vec3 d){
+  vec3 q = d;
+  q.yz = rot2(RING_TILT) * q.yz;
+  return q;
+}
+
+// ship position over time (drifting past, looping)
+vec3 shipPos(float t){
+  float u = mod(t*0.045, 1.0);           // 0..1 loop
+  float x = mix(-16.0, 26.0, u);
+  float y = 2.0 + 3.0*sin(u*3.14159);
+  float z = -18.0 - 14.0*u;
+  return vec3(x, y, z);
+}
+
+// returns vec2(dist, matId)
+// mats: 1 planet, 2 ring handled analytically separately, 3 rock, 4 crystal, 5 ship hull, 6 ship glow
+vec2 map(vec3 p){
+  // planet
+  float d = sdSphere(p - PLANET_C, PLANET_R);
+  float m = 1.0;
+
+  // rings handled analytically in ringSample (not in SDF)
+
+  // crystal islands: a few bobbing clusters
+  for(int i=0;i<4;i++){
+    float fi = float(i);
+    vec3 ic = vec3(-10.0+fi*7.5, -4.0+3.5*sin(fi*2.1)+0.6*sin(uTime*0.5+fi*1.7), -14.0-fi*9.0);
+    vec3 lp = p - ic;
+    lp.xz = rot2(fi*0.7+uTime*0.05) * lp.xz;
+    // rocky island base
+    float rock = sdEllipsoid(lp - vec3(0,-0.8,0), vec3(2.6,1.1,2.2));
+    rock -= 0.35*fbm3(p*0.8+fi*7.0);
+    // crystals on top
+    vec3 cp = lp;
+    float cry = sdOcta(cp - vec3(0.0,1.0,0.0), 1.5);
+    cry = min(cry, sdOcta((cp-vec3(1.2,0.3,0.5))*vec3(1.0,0.7,1.0), 0.8));
+    cry = min(cry, sdOcta((cp-vec3(-1.0,0.2,-0.6))*vec3(1.0,0.8,1.0), 0.7));
+    float dm = smin(rock, cry, 0.3);
+    if(dm < d){ d = dm; m = (cry < rock) ? 4.0 : 3.0; }
+  }
+
+  // ship
+  vec3 sp = (p - shipPos(uTime))/2.1;
+  vec3 sl = sp; sl.yz = rot2(0.15*sin(uTime*0.6)) * sl.yz;
+  float hull = sdCapsule(sl, vec3(-1.2,0,0), vec3(1.1,0,0), 0.28);
+  hull = min(hull, sdEllipsoid((sl-vec3(0.35,0.16,0))*vec3(1.0,1.6,1.3), vec3(0.55,0.3,0.3)));
+  float wing = sdBox(sl - vec3(-0.5,-0.05,0), vec3(0.45,0.04,0.9));
+  float eng = sdSphere(sl - vec3(-1.25,0,0), 0.16);
+  float ds = min(hull, wing);
+  if(ds*2.1 < d){ d = ds*2.1; m = 5.0; }
+  if(eng*2.1 < d*0.9){ m = 6.0; }
+
+  return vec2(d, m);
+}
+
+vec3 calcNormal(vec3 p){
+  vec2 e = vec2(0.004, -0.004);
+  return normalize( e.xyy*map(p+e.xyy).x + e.yyx*map(p+e.yyx).x +
+                    e.yxy*map(p+e.yxy).x + e.xxx*map(p+e.xxx).x );
+}
+
+// ---------- background ----------
+float stars(vec3 rd){
+  vec3 p = rd*160.0;
+  vec3 id = floor(p);
+  vec3 f = fract(p)-0.5;
+  float h = hash13(id);
+  float star = 0.0;
+  if(h > 0.975){
+    float tw = 0.6 + 0.4*sin(uTime*(2.0+6.0*hash13(id+3.3)) + h*40.0);
+    star = smoothstep(0.35,0.0,length(f)) * tw;
+    star *= (h-0.975)/0.025;
+  }
+  return star;
+}
+
+vec3 sunDir(){ return normalize(vec3(-0.6, 0.42, 0.38)); }
+
+vec3 nebula(vec3 rd){
+  vec3 col = vec3(0.0);
+  float n = fbm3(rd*2.6 + vec3(0.0, uTime*0.004, 0.0));
+  float n2 = fbm3(rd*5.5 + vec3(4.2) + n*0.8);
+  float mask = smoothstep(0.35, 0.9, n) * (0.4 + 0.6*smoothstep(0.3,0.8,n2));
+  vec3 cA = vec3(0.45,0.12,0.65);  // violet
+  vec3 cB = vec3(0.05,0.5,0.55);   // teal
+  vec3 cC = vec3(0.75,0.25,0.45);  // rose
+  float t = n2;
+  col += cA * mask * (0.6+0.4*t);
+  col += cB * mask * smoothstep(0.55,0.9,n2) * 0.8;
+  col += cC * mask * smoothstep(0.7,1.0,n) * 0.5;
+  // sun glow in background
+  float sg = pow(max(dot(rd, sunDir()), 0.0), 60.0);
+  col += vec3(1.0,0.85,0.6) * sg * 1.2;
+  // deep space base
+  col += vec3(0.012,0.014,0.03);
+  return col;
+}
+
+// ring shading: analytic ray-plane intersection in planet local space
+vec4 ringSample(vec3 ro, vec3 rd){
+  vec3 qo = planetLocal(ro);
+  vec3 qd = ringDir(rd);
+  if(abs(qd.y) < 1e-4) return vec4(0.0);
+  float t = -qo.y / qd.y;
+  if(t < 0.0 || t > MAX_DIST) return vec4(0.0);
+  vec3 hit = qo + qd*t;
+  float rr = length(hit.xz);
+  if(rr < 24.0 || rr > 55.0) return vec4(0.0);
+  // band density
+  float bands = fbm3(vec3(rr*0.9, 0.0, 0.0) + 3.0);
+  float fine = 0.5+0.5*sin(rr*7.0 + bands*6.0);
+  float dens = smoothstep(0.3,0.65,bands) * (0.55+0.45*fine);
+  dens *= smoothstep(24.0,28.0,rr) * smoothstep(55.0,49.0,rr);
+  dens *= 1.0 - 0.9*smoothstep(0.46,0.5,abs(rr-41.5)*0.25); // cassini gap
+  dens = clamp(dens*1.5, 0.0, 0.92);
+  if(dens <= 0.001) return vec4(0.0);
+  vec3 wp = ro + rd*t;
+  // planet shadow on rings
+  vec3 toSun = sunDir();
+  float tc = dot(PLANET_C - wp, toSun);
+  float shadow = 1.0;
+  if(tc > 0.0){
+    float dmin = length((PLANET_C - wp) - toSun*tc);
+    shadow = smoothstep(PLANET_R*0.98, PLANET_R*1.05, dmin);
+  }
+  vec3 base = mix(vec3(1.05,0.72,0.38), vec3(1.25,1.05,0.75), bands);
+  vec3 lit = base * (0.75 + 1.4*shadow);
+  // forward scatter glow
+  float fwd = pow(max(dot(rd, -toSun),0.0), 4.0)*0.35;
+  lit += vec3(0.7,0.6,0.45)*fwd*shadow;
+  return vec4(lit*dens, dens);
+}
+
+vec3 shadePlanet(vec3 p, vec3 rd){
+  vec3 n = normalize(p - PLANET_C);
+  vec3 l = sunDir();
+  float day = clamp(dot(n,l), 0.0, 1.0);
+  // surface color: fbm bands + swirls
+  vec3 q = planetLocal(p);
+  float band = fbm3(vec3(q.y*0.12, q.x*0.03+uTime*0.01, q.z*0.03));
+  float sw = fbm3(p*0.09 + vec3(0.0, uTime*0.008, 0.0));
+  vec3 c1 = vec3(0.95,0.38,0.14);
+  vec3 c2 = vec3(0.1,0.52,0.58);
+  vec3 c3 = vec3(1.0,0.72,0.32);
+  vec3 albedo = mix(c1, c2, smoothstep(0.35,0.65,band));
+  albedo = mix(albedo, c3, smoothstep(0.55,0.8,sw)*0.6);
+  // subtle large-scale storm
+  float storm = smoothstep(0.62,0.75, fbm3(p*0.045+11.0));
+  albedo = mix(albedo, vec3(0.9,0.55,0.4), storm*0.5);
+  vec3 col = albedo * (0.03 + 1.1*day);
+  // night side faint city-ish glow / aurora
+  float night = 1.0 - day;
+  col += vec3(0.05,0.09,0.16) * night * smoothstep(0.5,0.9,fbm3(p*0.2));
+  // rim atmosphere
+  float rim = pow(1.0 - clamp(dot(n,-rd),0.0,1.0), 3.0);
+  col += vec3(0.3,0.45,0.95) * rim * (0.1 + 0.7*day) * 0.55;
+  // specular ocean-ish sheen
+  vec3 h = normalize(l - rd);
+  col += vec3(1.0,0.9,0.7) * pow(max(dot(n,h),0.0), 24.0) * day * 0.35;
+  return col;
+}
+
+vec3 shadeShip(vec3 p, vec3 rd, float m){
+  vec3 n = calcNormal(p);
+  vec3 l = sunDir();
+  float day = clamp(dot(n,l),0.0,1.0);
+  if(m > 5.5){ // engine
+    return vec3(0.35,0.75,1.7)*4.5;
+  }
+  vec3 col = vec3(0.38,0.42,0.52) * (0.1 + 1.1*day);
+  col += vec3(1.0,0.55,0.2)*pow(max(dot(n,normalize(l-rd)),0.0),30.0)*day*0.9;
+  // engine glow light on back
+  float back = clamp(dot(n, normalize(shipPos(uTime)+vec3(-1.4,0,0)-p)),0.0,1.0);
+  col += vec3(0.25,0.6,1.5)*back*0.9;
+  // warm accent stripe via world position
+  float stripe = smoothstep(0.06,0.0,abs(fract(p.y*3.0)-0.5)-0.35);
+  col += vec3(1.0,0.45,0.15)*stripe*0.5*day;
+  return col;
+}
+
+vec3 shadeIsland(vec3 p, vec3 rd, float m, vec3 wp){
+  vec3 n = calcNormal(p);
+  vec3 l = sunDir();
+  float day = clamp(dot(n,l),0.0,1.0);
+  if(m > 3.5){ // crystal
+    float fres = pow(1.0-clamp(dot(n,-rd),0.0,1.0), 2.0);
+    vec3 cc = mix(vec3(0.05,1.0,1.15), vec3(1.15,0.12,1.15), fbm3(wp*0.7));
+    cc = normalize(cc)*1.15;
+    vec3 col = cc*(0.15 + 0.5*day);
+    col += cc * fres * 1.8;                      // rim glow
+    col += cc * pow(max(dot(n,normalize(l-rd)),0.0), 16.0) * day * 0.8; // glint
+    col += cc * (0.35+0.25*sin(uTime*1.3 + wp.y*2.0)); // slow pulse
+    return col;
+  }
+  // rock
+  float tex = fbm3(wp*2.0);
+  vec3 albedo = mix(vec3(0.25,0.22,0.28), vec3(0.4,0.35,0.3), tex);
+  vec3 col = albedo * (0.05 + 0.9*day);
+  // mossy top glow
+  col += vec3(0.05,0.3,0.25) * clamp(n.y,0.0,1.0) * 0.3;
+  return col;
+}
+
+// glow accumulation while marching
+vec3 glowAccum(vec3 p, vec3 rd, float t){
+  vec3 g = vec3(0.0);
+  // atmosphere around planet
+  float dp = length(p - PLANET_C) - PLANET_R;
+  g += vec3(0.25,0.4,0.85) * exp(-max(dp,0.0)*0.16) * 0.028;
+  // crystal glow
+  for(int i=0;i<4;i++){
+    float fi = float(i);
+    vec3 ic = vec3(-10.0+fi*7.5, -4.0+3.5*sin(fi*2.1)+0.6*sin(uTime*0.5+fi*1.7), -14.0-fi*9.0);
+    float dc = length(p-ic);
+    g += vec3(0.15,0.65,0.95) * exp(-dc*0.3) * 0.035;
+  }
+  // ship engine trail
+  float dsh = length(p - shipPos(uTime) - vec3(-3.2,0,0));
+  g += vec3(0.25,0.6,1.4) * exp(-dsh*0.55) * 0.06;
+  return g;
+}
+
+void main(){
+  vec2 uv = (gl_FragCoord.xy - 0.5*uRes) / uRes.y;
+
+  // camera: slow drift orbit + mouse look + zoom
+  float t = uTime;
+  vec3 target = PLANET_C*0.35;
+  vec3 basePos = vec3(
+    -8.0 + 3.0*sin(t*0.05),
+    2.0 + 1.5*sin(t*0.037),
+    16.0 + 2.0*cos(t*0.041)
+  );
+  vec3 fwd = normalize(target - basePos);
+  float yaw = uRot.x + 0.06*sin(t*0.043);
+  float pitch = uRot.y + 0.03*sin(t*0.031);
+  fwd.xz = rot2(yaw) * fwd.xz;
+  fwd.yz = rot2(pitch) * fwd.yz;
+  vec3 right = normalize(cross(fwd, vec3(0,1,0)));
+  vec3 up = cross(right, fwd);
+  float fov = 0.9 / uZoom;
+  vec3 rd = normalize(fwd*fov + right*uv.x + up*uv.y);
+  vec3 ro = basePos;
+
+  // background
+  vec3 col = nebula(rd);
+  col += stars(rd) * vec3(0.9,0.95,1.0) * 1.4;
+
+  // march
+  float tAcc = 0.0;
+  float tHit = MAX_DIST;
+  vec3 glow = vec3(0.0);
+  float hitM = 0.0;
+  for(int i=0;i<MAX_STEPS;i++){
+    vec3 p = ro + rd*tAcc;
+    glow += glowAccum(p, rd, tAcc);
+    vec2 h = map(p);
+    if(h.x < 0.0025*tAcc + 0.002){ hitM = h.y; tHit = tAcc; break; }
+    tAcc += h.x*0.85;
+    if(tAcc > MAX_DIST) break;
+  }
+
+  if(hitM > 0.0){
+    vec3 p = ro + rd*tAcc;
+    vec3 surf;
+    if(hitM < 1.5) surf = shadePlanet(p, rd);
+    else if(hitM > 4.5) surf = shadeShip(p, rd, hitM);
+    else surf = shadeIsland(p, rd, hitM, p);
+    // distance fog
+    float fog = 1.0 - exp(-tAcc*0.006);
+    surf = mix(surf, nebula(rd)*0.5, fog*0.6);
+    col = mix(col, surf, 1.0);
+  }
+
+  // rings (analytic, depth-sorted against raymarch hit)
+  vec4 ring = ringSample(ro, rd);
+  if(ring.w > 0.0){
+    vec3 qo = planetLocal(ro);
+    vec3 qd = ringDir(rd);
+    float tRing = -qo.y/qd.y;
+    // planet occlusion: ring behind planet disk is hidden
+    vec3 oc = ro - PLANET_C;
+    float b = dot(oc, rd);
+    float c = dot(oc,oc) - PLANET_R*PLANET_R;
+    float disc = b*b - c;
+    float tPlanet = 1e9;
+    if(disc > 0.0){ tPlanet = -b - sqrt(disc); }
+    bool occluded = (tPlanet < tRing) || (tHit < tRing);
+    if(!occluded){
+      col = col*(1.0-ring.w) + ring.rgb;
+    } else {
+      col += ring.rgb * ring.w * 0.06; // faint atmospheric scatter
+    }
+  }
+
+  col += glow;
+
+  // tone map + gamma
+  col = col / (1.0 + col);
+  col = pow(col, vec3(0.4545));
+  // vignette
+  vec2 vuv = gl_FragCoord.xy/uRes - 0.5;
+  col *= 1.0 - 0.55*dot(vuv,vuv);
+
+  gl_FragColor = vec4(col, 1.0);
+}`;
+
+function compile(type, src){
+  const s = gl.createShader(type);
+  gl.shaderSource(s, src); gl.compileShader(s);
+  if(!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw gl.getShaderInfoLog(s);
+  return s;
+}
+const prog = gl.createProgram();
+gl.attachShader(prog, compile(gl.VERTEX_SHADER, VS));
+gl.attachShader(prog, compile(gl.FRAGMENT_SHADER, FS));
+gl.linkProgram(prog);
+if(!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw gl.getProgramInfoLog(prog);
+gl.useProgram(prog);
+
+const buf = gl.createBuffer();
+gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1, 3,-1, -1,3]), gl.STATIC_DRAW);
+const locP = gl.getAttribLocation(prog, 'p');
+gl.enableVertexAttribArray(locP);
+gl.vertexAttribPointer(locP, 2, gl.FLOAT, false, 0, 0);
+
+const uRes = gl.getUniformLocation(prog,'uRes');
+const uTime = gl.getUniformLocation(prog,'uTime');
+const uRot = gl.getUniformLocation(prog,'uRot');
+const uZoom = gl.getUniformLocation(prog,'uZoom');
+
+let rotX = 0, rotY = 0, zoom = 1.0, dragging = false, lx = 0, ly = 0;
+addEventListener('mousedown', e => { dragging = true; lx = e.clientX; ly = e.clientY; });
+addEventListener('mouseup', () => dragging = false);
+addEventListener('mousemove', e => {
+  if(!dragging) return;
+  rotX += (e.clientX - lx) * 0.004;
+  rotY += (e.clientY - ly) * 0.004;
+  rotY = Math.max(-1.2, Math.min(1.2, rotY));
+  lx = e.clientX; ly = e.clientY;
+});
+addEventListener('wheel', e => { zoom *= Math.exp(-e.deltaY * 0.001); zoom = Math.max(0.3, Math.min(4.0, zoom)); e.preventDefault(); }, {passive:false});
+
+function resize(){
+  const dpr = Math.min(devicePixelRatio || 1, 1.5);
+  canvas.width = innerWidth * dpr;
+  canvas.height = innerHeight * dpr;
+  gl.viewport(0, 0, canvas.width, canvas.height);
+}
+addEventListener('resize', resize); resize();
+
+const start = performance.now();
+function frame(){
+  const t = (performance.now() - start) / 1000;
+  gl.uniform2f(uRes, canvas.width, canvas.height);
+  gl.uniform1f(uTime, t);
+  gl.uniform2f(uRot, rotX, rotY);
+  gl.uniform1f(uZoom, zoom);
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
+  requestAnimationFrame(frame);
+}
+frame();
+</script>
+</body>
+</html>

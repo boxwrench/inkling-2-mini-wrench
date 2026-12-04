@@ -26,6 +26,84 @@ Coder fine-tune and the harness-hub pi adapter. Not affiliated with or endorsed 
 
 **Licence:** code Apache-2.0 ([LICENSE](LICENSE)); docs, notes and results CC BY 4.0 ([LICENSE-docs](LICENSE-docs)); third-party notices in [NOTICE.md](NOTICE.md). No model weights are in this repository.
 
+## Qwen4-35B-A3B on the same machine and tasks
+
+What this is is a comparison of Qwen4-35B-A3B against Inkling 2 Mini 3D Coder on one AMD
+Radeon AI PRO R9700 each, 128K context, the same tasks, n=1 per cell. Qwen4 runs through
+llama.cpp Vulkan as Q4_K_M; Inkling runs through Loom. Every number below comes from
+[qwen4/results](qwen4/results/) and LOOM-LEDGER.md (the Inkling figures are from earlier ledger rows).
+
+**The model in five lines** (source: [qwen4/FACTS.md](qwen4/FACTS.md)):
+
+1. Release: Qwen/Qwen4-35B-A3B on Hugging Face, created 2026-12-03, Apache-2.0,
+   image-text-to-text, architecture tag `qwen4_moe`.
+2. Size: 35B parameters, 3B activated per token, plus a 20B n-gram embedding table and a
+   2B MTP head; BF16 safetensors total about 56.8B parameters.
+3. Layout: 40 layers; 256 routed experts, 8 active plus 1 shared; hidden dim 2048;
+   Qwen Sparse Attention with 16 Q heads, 2 KV heads, head dim 256, indexer budget 512
+   blocks or 2048 tokens; 4-branch gated residual; n-gram embeddings (10,000,000 entries)
+   at layer 2.
+4. Context and reasoning: 1,048,576 tokens natively; reasoning effort `off`, `low`,
+   `high` (default) or `xhigh`; recommended thinking sampling is temp 1.0, top_p 0.95,
+   top_k 20.
+5. File used here: `Qwen4-35B-A3B-Q4_K_M.gguf` from `ggml-org/Qwen4-35B-A3B-GGUF`,
+   36.0 GB on disk, about 21.9 GB resident; the 14.1 GB per-layer n-gram table stays on
+   disk under llama.cpp lazy mode; KL divergence against BF16 is 0.1252 for Q4_K_M.
+   See [qwen4/results/setup-log.md](qwen4/results/setup-log.md) for the file on disk.
+
+Speed (one R9700 each, same script, 128 generated tokens, greedy, reasoning off, cold
+prompt of that length; source: [qwen4/results/speed.md](qwen4/results/speed.md)):
+
+| Prompt tokens (about) | Inkling decode tok/s | Qwen4 decode tok/s | Inkling cold first token | Qwen4 cold first token |
+|---|---|---|---|---|
+| near 0 (150) | 115.0 | 75.5 | 0.15 s | 0.35 s |
+| 9.5K | 102.1 | 73.7 | 2.11 s | 4.05 s |
+| 37-38K | 72.8 | 73.4 | 9.26 s | 16.74 s |
+| 74-76K | 61.6 | 67.9 | 21.73 s | 37.65 s |
+| 120-124K | 46.5 | 63.8 | 42.27 s | 69.19 s |
+
+Reading it (from speed.md): Qwen's decode barely falls with context (about 75 to 64 tok/s
+across the window); Inkling starts faster and falls to 46.5 tok/s at 124K; the lines
+cross near 38K tokens, and at 120K Qwen decodes about 37% faster. Inkling's cold prefill
+is about 1.6 to 2.1 times faster at every depth (for example 42 s against 69 s at 120K).
+For an agent session that mostly sits between 50K and 100K context, decode is roughly
+even to slightly in Qwen's favour and prefill favours Inkling; prompt caching reduces
+how often prefill matters.
+
+What Qwen4 made from the same one-paragraph briefs (low effort, one run each, each ended by itself; open them live on the [hosted page](https://boxwrench.github.io/inkling-2-mini-wrench/)):
+
+| | |
+|---|---|
+| ![Lighthouse at sunset, Qwen4](docs/assets/qwen4/lighthouse-day.jpg) | ![Dusk pagoda showpiece, Qwen4](docs/assets/qwen4/showpiece-low.jpg) |
+| Lighthouse: 585 s, checker 8/8 | Dusk pagoda showpiece: 2,266 s, checker 7/7 |
+| ![Shader space scene, Qwen4](docs/assets/qwen4/space.jpg) | ![Shader coastal cottage, Qwen4](docs/assets/qwen4/cottage.jpg) |
+| Fantasy space shader: 496 s, checker 7/7 | Coastal cottage shader: 736 s, checker 7/7 |
+
+Tasks, pi at low (source: [qwen4/results/runs-low.md](qwen4/results/runs-low.md); checker
+counts and by-eye notes are kept separate in [qwen4/results/byeye.md](qwen4/results/byeye.md)):
+
+| Task | Qwen wall, checker | Inkling on the same brief |
+|---|---|---|
+| Lighthouse | 585 s, 8/8 | floor/status clock arms at low, 459 to 1,131 s, 7/8 or 8/8 (E057, E058) |
+| Shader cottage | 736 s, 7/7 | 555 s 7/7 with no cottage in frame, and 1,113 s 6/7 with a plain box; no-clock cap 1,200 s 6/7 (E062) |
+| Shader space | 496 s, 7/7 | 1,067 s 7/7 washed-out pink pattern, 1,156 s 7/7 ringed planet with ball-like islands, 382 s 4/7 black screen (E063) |
+| Voxel pagoda | 833 s, 7/7 | earlier pair: low 187 s 4/7 and high 3,217 s 7/7 (E-rows for T36) |
+| Dusk-pagoda showpiece | 2,266 s, 7/7 | low at cap 3,601 s 7/7, high 2,386 s 6/7, low with end-of-run lines 1,902 s 6/7 (E060, E061) |
+
+Caveats, in plain terms: n=1 per cell, so treat differences of a few percent as noise
+(speed.md). Inkling runs on a hand-tuned runtime (Loom) in its own quantisation; Qwen
+runs through llama.cpp Vulkan in a standard Q4_K_M GGUF. Speed differences mix runtime
+and model; quality differences mix model and quantisation (FACTS.md, speed.md).
+
+Status: setup done and speed measured; the five pi low runs above are done. High-effort
+and showpiece-high runs are still running and will be added here when they finish (see
+runs-low.md).
+
+Full detail: [qwen4/README.md](qwen4/README.md), [qwen4/results/](qwen4/results/).
+Short results table: [qwen4/results/RESULTS.md](qwen4/results/RESULTS.md). Hosted page
+with best output and runs compared: [this project on GitHub Pages](https://boxwrench.github.io/inkling-2-mini-wrench/)
+(tab "Qwen4 vs Inkling" being added).
+
 ## What it makes
 
 <table>

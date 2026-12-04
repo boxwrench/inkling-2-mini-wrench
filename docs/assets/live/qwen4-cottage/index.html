@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Cottage Coast at Sunset</title>
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;background:#000}
+  canvas{display:block;width:100vw;height:100vh}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script id="fs" type="x-shader/x-fragment">
+precision highp float;
+uniform vec2 uRes;
+uniform float uTime;
+uniform vec3 uCamPos;
+uniform vec3 uCamTarget;
+
+#define SUN normalize(vec3(0.38, 0.13, 0.9))
+
+float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7)))*43758.5453); }
+float vnoise(vec2 p){
+  vec2 i = floor(p), f = fract(p);
+  f = f*f*(3.0-2.0*f);
+  return mix(mix(hash(i), hash(i+vec2(1,0)), f.x),
+             mix(hash(i+vec2(0,1)), hash(i+vec2(1,1)), f.x), f.y);
+}
+float fbm(vec2 p){
+  float a = 0.5, s = 0.0;
+  for(int i=0;i<4;i++){ s += a*vnoise(p); p = p*2.03 + vec2(17.3, 9.1); a *= 0.5; }
+  return s;
+}
+
+float sdBox(vec3 p, vec3 b){
+  vec3 q = abs(p) - b;
+  return length(max(q,0.0)) + min(max(q.x,max(q.y,q.z)), 0.0);
+}
+
+float terrainH(vec2 p){
+  vec2 q = p - vec2(8.0, 0.0);
+  float ang = atan(q.y, q.x);
+  float wob = 1.0 + 0.14*sin(ang*3.0+1.7) + 0.10*sin(ang*5.0+0.4) + 0.16*(fbm(vec2(ang*2.2, 3.7))-0.5);
+  float d = length(q) * wob;
+  float flatMask = smoothstep(1.6, 4.2, d);
+  float h = 2.55*exp(-d*d/6.5) - 0.92;
+  h += (fbm(p*1.1+11.0)-0.5)*0.8*exp(-d*d/18.0)*flatMask;
+  h += (fbm(p*0.45)-0.5)*1.5*exp(-d*d/170.0)*flatMask;
+  h += (fbm(p*1.5+7.0)-0.5)*0.55*exp(-d*d/60.0)*flatMask;
+  // ridged rocky detail
+  float rg = 1.0 - abs(2.0*fbm(p*0.8+2.0)-1.0);
+  h += rg*0.5*exp(-d*d/120.0)*flatMask;
+  return h;
+}
+float waveH(vec2 p, float t){
+  float w = sin(p.x*0.7 + t*1.1)*0.35 + sin(p.y*1.0 - t*0.8)*0.25;
+  w += sin((p.x+p.y)*0.55 + t*1.7)*0.18;
+  // stretched noise ripples instead of regular sine ridges
+  w += (vnoise(vec2(p.x*0.9, p.y*2.2) + vec2(t*0.6, -t*0.35))-0.5)*0.45;
+  w += (vnoise(p*1.7 + vec2(-t*0.4, t*0.5))-0.5)*0.25;
+  return w*0.06;
+}
+
+// material: 0 wall, 1 rock, 2 sea, 3 window, 4 door, 5 wood/roof/chimney
+vec2 map(vec3 p){
+  float t = uTime;
+  float dTer = (p.y - terrainH(p.xz)) * 0.7;
+  float dSea = (p.y - waveH(p.xz, t)) * 0.75;
+  vec2 res = vec2(min(dTer, dSea), dTer < dSea ? 1.0 : 2.0);
+
+  // sea stacks / rocks near the shore
+  float rn = vnoise(p.xz*2.5)*0.3;
+  float rk1 = (length((p - vec3(1.5, 0.15, -4.6))*vec3(1.0,1.7,1.0)) - 1.35 - rn)*0.8;
+  float rk2 = (length((p - vec3(14.0, 0.05, 3.8))*vec3(1.0,1.9,1.2)) - 1.05 - rn)*0.8;
+  float rk3 = (length((p - vec3(5.5, -0.25, 5.8)) - vec3(0.0,0.0,0.0)) - 0.95 - rn)*0.8;
+  float dR = min(min(rk1, rk2), rk3);
+  if(dR < res.x) res = vec2(dR, 1.0);
+
+  vec3 q = p - vec3(8.0, 0.0, 0.0);
+  float walls = sdBox(q - vec3(0.0, 2.35, 0.0), vec3(1.45, 0.75, 1.10));
+  float roof  = max(sdBox(q - vec3(0.0, 3.42, 0.0), vec3(1.55, 0.42, 1.22)),
+                    q.y - (4.05 - abs(q.z)*0.80));
+  float chim  = sdBox(q - vec3(0.7, 3.95, 0.3), vec3(0.17, 0.55, 0.17));
+  float dC = min(walls, min(roof, chim));
+  if(dC < res.x) res = vec2(dC, dC == walls ? 0.0 : 5.0);
+
+  // windows on the -z wall (facing the default camera)
+  float w1 = sdBox(q - vec3(-0.65, 2.45, -1.10), vec3(0.28, 0.30, 0.06));
+  float w2 = sdBox(q - vec3( 0.65, 2.45, -1.10), vec3(0.28, 0.30, 0.06));
+  float w3 = sdBox(q - vec3(-1.45, 2.45, 0.0),  vec3(0.06, 0.30, 0.28)); // side window
+  float dW = min(min(w1, w2), w3);
+  if(dW < res.x) res = vec2(dW, 3.0);
+
+  float door = sdBox(q - vec3(0.1, 2.15, -1.10), vec3(0.32, 0.55, 0.06));
+  if(door < res.x) res = vec2(door, 4.0);
+  return res;
+}
+
+vec3 calcNormal(vec3 p){
+  vec2 e = vec2(0.004, -0.004);
+  return normalize(e.xyy*map(p+e.xyy).x + e.yyx*map(p+e.yyx).x +
+                   e.yxy*map(p+e.yxy).x + e.xxx*map(p+e.xxx).x);
+}
+
+float softShadow(vec3 ro, vec3 rd){
+  float res = 1.0, t = 0.25;
+  for(int i=0;i<24;i++){
+    float h = map(ro + rd*t).x;
+    res = min(res, 9.0*h/t);
+    t += clamp(h, 0.15, 0.9);
+    if(res < 0.02 || t > 20.0) break;
+  }
+  return clamp(res, 0.0, 1.0);
+}
+
+vec3 sunCol = vec3(1.35, 0.55, 0.24);
+vec3 skyAmb(vec3 n){
+  return mix(vec3(0.13,0.09,0.16), vec3(0.42,0.28,0.34), n.y*0.5+0.5) * 0.55;
+}
+
+vec3 skyColor(vec3 rd, vec3 ro){
+  float sunAmt = max(dot(rd, SUN), 0.0);
+  float h = clamp(rd.y, 0.0, 1.0);
+  vec3 col = mix(vec3(1.15,0.40,0.16), vec3(0.10,0.08,0.24), pow(h, 0.55));
+  col += vec3(1.0,0.5,0.2) * pow(sunAmt, 6.0) * 0.55;       // horizon glow
+  col += vec3(1.0,0.75,0.45) * pow(sunAmt, 60.0) * 1.2;      // inner glow
+  col += vec3(1.7,0.75,0.35) * smoothstep(0.99955, 0.99985, sunAmt) * 9.0; // sun disc
+  col += vec3(1.3,0.5,0.18) * pow(sunAmt, 220.0) * 2.0;
+
+  if(rd.y > 0.015){
+    // drifting clouds on a high layer
+    vec2 cp = (ro.xz + rd.xz*((26.0-ro.y)/rd.y)) * 0.016;
+    cp += vec2(uTime*0.012, uTime*0.005);
+    float f = fbm(cp*2.2);
+    float cov = smoothstep(0.55, 0.68, f) * smoothstep(0.015, 0.14, rd.y);
+    float lit = pow(sunAmt, 3.0);
+    vec3 ccol = mix(vec3(0.25,0.16,0.28), vec3(1.15,0.55,0.30), 0.3 + lit*0.7);
+    ccol += vec3(1.0,0.7,0.4) * pow(sunAmt, 12.0) * 0.9;
+    col = mix(col, ccol, cov*0.9);
+    // thin cirrus
+    float ci = smoothstep(0.55, 0.85, fbm(cp*0.7 + vec2(40.0, 13.0) + uTime*0.004));
+    col = mix(col, vec3(0.9,0.45,0.35)*(0.4+lit*0.6), ci*0.25*smoothstep(0.02,0.3,rd.y));
+  }
+  return col;
+}
+
+vec3 shade(vec3 p, vec3 n, vec3 rd, float mat){
+  vec3 alb; float spec = 20.0; float specAmt = 0.3;
+  if(mat < 0.5){ // plaster walls
+    alb = vec3(0.82, 0.72, 0.62) * (0.85 + 0.3*vnoise(p.xz*3.0 + p.y));
+  } else if(mat < 1.5){ // rock
+    float r = fbm(p.xz*1.7 + p.y);
+    alb = mix(vec3(0.24,0.20,0.19), vec3(0.44,0.38,0.33), r);
+    if(p.y < 0.28 && p.y > -0.6){ alb *= 0.6; specAmt = 1.2; spec = 90.0; } // wet near water
+  } else if(mat < 2.5){ // sea
+    vec3 deep = vec3(0.02, 0.05, 0.08);
+    vec3 rdn = reflect(rd, n);
+    rdn.y = abs(rdn.y)*0.35 + 0.02; // keep reflections near the horizon, no sky holes
+    vec3 refl = skyColor(normalize(rdn), p);
+    float fre = 0.05 + 0.75*pow(1.0 - max(dot(n, -rd), 0.0), 4.0);
+    vec3 L = SUN;
+    float sh = 1.0;
+    vec3 hv = normalize(L - rd);
+    float glint = pow(max(dot(n, hv), 0.0), 220.0);
+    // shoreline foam
+    float shore = smoothstep(0.30, 0.05, p.y - terrainH(p.xz)*0.9);
+    float fn = fbm(p.xz*2.6 + vec2(uTime*0.7, -uTime*0.5));
+    float foam = shore * smoothstep(0.35, 0.75, fn + 0.25*sin(uTime + p.x + p.z));
+    vec3 col = mix(deep, refl, fre);
+    col += sunCol * glint * 3.0;
+    col = mix(col, vec3(0.9,0.85,0.8)*(0.35 + 0.65*max(dot(n,L),0.0)), foam*0.85);
+    return col;
+  } else if(mat < 3.5){ // glowing windows
+    float fl = 0.9 + 0.1*sin(uTime*7.0 + p.x*3.0) * sin(uTime*5.3);
+    return vec3(1.0, 0.55, 0.18) * 3.2 * fl;
+  } else if(mat < 4.5){ // door
+    alb = vec3(0.30, 0.17, 0.09) * (0.8 + 0.4*vnoise(vec2(p.y*8.0, p.x*8.0)));
+  } else { // roof / chimney wood
+    alb = vec3(0.48, 0.24, 0.16) * (0.75 + 0.5*vnoise(p.xz*6.0 + p.y*2.0));
+  }
+
+  vec3 L = SUN;
+  float sh = softShadow(p + n*0.06, L);
+  float dif = max(dot(n, L), 0.0) * sh;
+  vec3 col = alb * (sunCol * dif * 1.4 + skyAmb(n));
+  // warm light spilling from the windows
+  vec3 wpos = vec3(8.0, 2.45, -1.5);
+  vec3 wv = wpos - p; float wd = length(wv);
+  col += alb * vec3(1.0, 0.5, 0.18) * 0.85 * max(dot(n, wv/wd), 0.0) / (1.0 + wd*wd*0.5);
+  vec3 hv = normalize(L - rd);
+  col += sunCol * pow(max(dot(n, hv), 0.0), spec) * specAmt * sh;
+  return col;
+}
+
+void main(){
+  vec2 uv = (2.0*gl_FragCoord.xy - uRes) / uRes.y;
+  vec3 ro = uCamPos;
+  vec3 ta = uCamTarget;
+  vec3 fw = normalize(ta - ro);
+  vec3 rt = normalize(cross(fw, vec3(0.0,1.0,0.0)));
+  vec3 up = cross(rt, fw);
+  vec3 rd = normalize(fw*1.6 + uv.x*rt + uv.y*up);
+
+  float t = 0.0, mat = -1.0;
+  for(int i=0;i<100;i++){
+    vec3 pos = ro + rd*t;
+    vec2 h = map(pos);
+    if(h.x < 0.0015*t + 0.001){ mat = h.y; break; }
+    t += h.x * 0.9;
+    if(t > 90.0) break;
+  }
+
+  vec3 col;
+  if(mat < 0.0){
+    col = skyColor(rd, ro);
+  } else {
+    vec3 p = ro + rd*t;
+    vec3 n = calcNormal(p);
+    col = shade(p, n, rd, mat);
+    // distance haze toward warm horizon
+    float fog = 1.0 - exp(-pow(t*0.011, 1.5));
+    vec3 haze = mix(vec3(0.75,0.35,0.22), vec3(0.3,0.22,0.3), clamp(rd.y+0.3,0.0,1.0));
+    haze += vec3(0.5,0.25,0.1) * pow(max(dot(rd, SUN),0.0), 5.0);
+    col = mix(col, haze, fog);
+  }
+
+  // tonemap + gamma + vignette
+  col = col * (2.51*col + 0.03) / (col * (2.43*col + 0.59) + 0.14);
+  col = pow(clamp(col, 0.0, 1.0), vec3(0.4545));
+  vec2 vuv = gl_FragCoord.xy / uRes;
+  col *= 0.35 + 0.65*pow(16.0*vuv.x*vuv.y*(1.0-vuv.x)*(1.0-vuv.y), 0.22);
+  gl_FragColor = vec4(col, 1.0);
+}
+</script>
+<script id="vs" type="x-shader/x-vertex">
+attribute vec2 aPos;
+void main(){ gl_Position = vec4(aPos, 0.0, 1.0); }
+</script>
+<script>
+const canvas = document.getElementById('c');
+const gl = canvas.getContext('webgl', {antialias:false});
+function compile(type, src){
+  const s = gl.createShader(type);
+  gl.shaderSource(s, src); gl.compileShader(s);
+  if(!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw gl.getShaderInfoLog(s);
+  return s;
+}
+const prog = gl.createProgram();
+gl.attachShader(prog, compile(gl.VERTEX_SHADER, document.getElementById('vs').textContent));
+gl.attachShader(prog, compile(gl.FRAGMENT_SHADER, document.getElementById('fs').textContent));
+gl.linkProgram(prog);
+if(!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw gl.getProgramInfoLog(prog);
+gl.useProgram(prog);
+const buf = gl.createBuffer();
+gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1, 3,-1, -1,3]), gl.STATIC_DRAW);
+const loc = gl.getAttribLocation(prog, 'aPos');
+gl.enableVertexAttribArray(loc);
+gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+const U = {
+  res: gl.getUniformLocation(prog, 'uRes'),
+  time: gl.getUniformLocation(prog, 'uTime'),
+  camPos: gl.getUniformLocation(prog, 'uCamPos'),
+  camTgt: gl.getUniformLocation(prog, 'uCamTarget'),
+};
+
+let dragYaw = 0, dragPitch = 0, dist = 9.5, distTarget = 9.5;
+let dragging = false, lx = 0, ly = 0;
+canvas.addEventListener('pointerdown', e => { dragging = true; lx = e.clientX; ly = e.clientY; });
+window.addEventListener('pointerup', () => dragging = false);
+window.addEventListener('pointermove', e => {
+  if(!dragging) return;
+  dragYaw -= (e.clientX - lx) * 0.005;
+  dragPitch += (e.clientY - ly) * 0.004;
+  dragPitch = Math.max(-0.12, Math.min(0.85, dragPitch));
+  lx = e.clientX; ly = e.clientY;
+});
+canvas.addEventListener('wheel', e => {
+  e.preventDefault();
+  distTarget *= Math.exp(e.deltaY * 0.001);
+  distTarget = Math.max(7, Math.min(38, distTarget));
+}, {passive:false});
+
+function resize(){
+  const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+  canvas.width = Math.floor(innerWidth * dpr);
+  canvas.height = Math.floor(innerHeight * dpr);
+  gl.viewport(0, 0, canvas.width, canvas.height);
+}
+window.addEventListener('resize', resize);
+resize();
+
+const start = performance.now();
+function frame(now){
+  const t = (now - start) / 1000;
+  dist += (distTarget - dist) * 0.08;
+  const yaw = Math.PI + t*0.028 + dragYaw + Math.sin(t*0.06)*0.12;
+  const pitch = Math.max(0.06, Math.min(1.2, 0.21 + dragPitch + Math.sin(t*0.045)*0.03));
+  const target = [8.0, 2.7, 0.0];
+  const ro = [
+    target[0] + dist*Math.sin(yaw)*Math.cos(pitch),
+    Math.max(1.0, target[1] + dist*Math.sin(pitch)),
+    target[2] + dist*Math.cos(yaw)*Math.cos(pitch),
+  ];
+  gl.uniform2f(U.res, canvas.width, canvas.height);
+  gl.uniform1f(U.time, t);
+  gl.uniform3f(U.camPos, ro[0], ro[1], ro[2]);
+  gl.uniform3f(U.camTgt, target[0], target[1], target[2]);
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
