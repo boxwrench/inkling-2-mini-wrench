@@ -30,8 +30,13 @@ OUTDIR="$(dirname -- "$OUTPNG")"
 mkdir -p "$OUTDIR"
 TMP="$OUTDIR/unity-capture.tmp.txt"
 
-timeout "$TIMEOUT" unity command capture game_view --project-path "$PROJECT" > "$TMP" 2>&1
-RC=$?
+# The Editor can still be importing or compiling right after start-up ("still settling"): retry for up to about 3 minutes.
+for _try in $(seq 1 36); do
+  timeout "$TIMEOUT" unity command capture game_view --project-path "$PROJECT" > "$TMP" 2>&1
+  RC=$?
+  if [ $RC -ne 0 ] && grep -q -i "still settling\|not serviceable" "$TMP"; then sleep 5; continue; fi
+  break
+done
 if [ $RC -ne 0 ]; then
   echo "unity-capture: unity command failed (exit $RC):" >&2
   cat "$TMP" >&2 || true
