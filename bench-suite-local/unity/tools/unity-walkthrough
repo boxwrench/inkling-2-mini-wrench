@@ -1,0 +1,202 @@
+#!/usr/bin/env bash
+# unity-walkthrough <project-dir> <out-mp4> [seconds=24] [fps=24] [WxH=1280x720]
+# Renders a walkthrough video of the open scene with WalkthroughTool.Render
+# through the live bridge, then encodes yuv420p crf 20 with faststart to
+# <out-mp4> and writes a poster jpg beside it from the frame at 40 percent.
+# Style follows unity-capture: start the bridge with unity-live-start when
+# it is not running and stop it only when this script started it, copy
+# WalkthroughTool.cs into Assets/Editor when missing, recompile, open the
+# main scene when none is open, retry while the editor settles, print the
+# final file size and duration. The frames folder is removed after a
+# successful encode unless KEEP_FRAMES=1.
+# UNVERIFIED on this install: the script eval spelling and the scene open
+# query; see ref/WALKTHROUGH.md. First live run must prove eval works.
+set -u
+
+TIMEOUT="${UNITY_WALKTHROUGH_TIMEOUT:-900}"
+if [ $# -lt 2 ]; then
+  echo "usage: unity-walkthrough <project-dir> <out-mp4> [seconds] [fps] [WxH]" >&2
+  exit 2
+fi
+PROJECT="$1"; OUTMP4="$2"; shift 2
+if [ ! -d "$PROJECT" ]; then echo "unity-walkthrough: project folder not found: $PROJECT" >&2; exit 2; fi
+
+SECONDS_WANT=24
+FPS=24
+W=1280
+H=720
+SEEN_SECONDS=0
+SEEN_FPS=0
+SEEN_SIZE=0
+for ARG in "$@"; do
+  case "$ARG" in
+    --seconds=*) SECONDS_WANT="${ARG#--seconds=}" ;;
+    --fps=*) FPS="${ARG#--fps=}" ;;
+    --size=*) W="${ARG%%x*}"; H="${ARG##*x}" ;;
+    [0-9]*x[0-9]*)
+      W="${ARG%%x*}"; H="${ARG##*x}" ;;
+    [0-9]*)
+      if [ "$SEEN_SECONDS" = 0 ]; then SECONDS_WANT="$ARG"; SEEN_SECONDS=1
+      elif [ "$SEEN_FPS" = 0 ]; then FPS="$ARG"; SEEN_FPS=1
+      else echo "unity-walkthrough: extra arg '$ARG' (want seconds fps WxH)" >&2; exit 2
+      fi ;;
+    *) echo "unity-walkthrough: unknown arg '$ARG'" >&2; exit 2 ;;
+  esac
+done
+case "$SECONDS_WANT" in *[!0-9]*|"") echo "unity-walkthrough: bad seconds '$SECONDS_WANT'" >&2; exit 2 ;; esac
+case "$FPS" in *[!0-9]*|"") echo "unity-walkthrough: bad fps '$FPS'" >&2; exit 2 ;; esac
+case "$W" in *[!0-9]*|"") echo "unity-walkthrough: bad width '$W'" >&2; exit 2 ;; esac
+case "$H" in *[!0-9]*|"") echo "unity-walkthrough: bad height '$H'" >&2; exit 2 ;; esac
+if [ "$FPS" -lt 1 ] || [ "$FPS" -gt 60 ]; then echo "unity-walkthrough: fps must be 1..60" >&2; exit 2; fi
+if [ "$SECONDS_WANT" -lt 1 ] || [ "$SECONDS_WANT" -gt 120 ]; then echo "unity-walkthrough: seconds must be 1..120" >&2; exit 2; fi
+if [ "$W" -lt 320 ] || [ "$W" -gt 3840 ]; then echo "unity-walkthrough: width must be 320..3840" >&2; exit 2; fi
+if [ "$H" -lt 180 ] || [ "$H" -gt 2160 ]; then echo "unity-walkthrough: height must be 180..2160" >&2; exit 2; fi
+if [ $((W % 2)) -ne 0 ] || [ $((H % 2)) -ne 0 ]; then
+  echo "unity-walkthrough: width and height must be even for yuv420p, got ${W}x${H}" >&2
+  exit 2
+fi
+if ! command -v ffmpeg >/dev/null 2>&1; then echo "unity-walkthrough: ffmpeg not found on PATH" >&2; exit 2; fi
+
+export UNITY_NO_BANNER=1 UNITY_NON_INTERACTIVE=1
+SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+WALK_SRC="$SCRIPT_DIR/../WalkthroughTool.cs"
+EDITOR_DIR="$PROJECT/Assets/Editor"
+if [ ! -f "$EDITOR_DIR/WalkthroughTool.cs" ]; then
+  if [ ! -f "$WALK_SRC" ]; then echo "unity-walkthrough: WalkthroughTool.cs not found: $WALK_SRC" >&2; exit 2; fi
+  mkdir -p "$EDITOR_DIR"
+  cp "$WALK_SRC" "$EDITOR_DIR/WalkthroughTool.cs"
+fi
+
+REL_FRAMES="Captures/walkthrough-frames"
+FS_FRAMES="$PROJECT/$REL_FRAMES"
+case "$OUTMP4" in
+  /*) OUT_ABS="$OUTMP4" ;;
+  *)  OUT_ABS="$PWD/$OUTMP4" ;;
+esac
+OUTDIR="$(dirname -- "$OUT_ABS")"
+mkdir -p "$OUTDIR" "$FS_FRAMES"
+case "$OUT_ABS" in
+  *.mp4) POSTER_ABS="${OUT_ABS%.mp4}.jpg" ;;
+  *) POSTER_ABS="$OUT_ABS.jpg" ;;
+esac
+EVAL_TMP="$OUTDIR/unity-walkthrough.eval.txt"
+
+answers() {
+  timeout 10 unity command --project-path "$PROJECT" >/dev/null 2>&1
+}
+
+STARTED=0
+stop_bridge() {
+  if [ "$STARTED" = 1 ]; then
+    "$SCRIPT_DIR/unity-live-stop" "$PROJECT" >/dev/null 2>&1 || true
+  fi
+}
+trap 'stop_bridge' EXIT
+
+if answers; then
+  echo "unity-walkthrough: bridge already running"
+else
+  echo "unity-walkthrough: starting bridge..."
+  if ! "$SCRIPT_DIR/unity-live-start" "$PROJECT"; then
+    echo "unity-walkthrough: bridge did not become READY" >&2
+    exit 1
+  fi
+  STARTED=1
+fi
+
+# Main scene: first .unity under Assets/Scenes that is not SampleScene
+# when present, else the first .unity there. UNVERIFIED: the open check
+# below is best-effort; EnsureScene in C# also checks, so a wrong pick
+# here only changes which file is named, not whether Render runs.
+SCENE_REL=""
+SCENE_DIR_FS="$PROJECT/Assets/Scenes"
+if [ -d "$SCENE_DIR_FS" ]; then
+  FOUND_ALL="$(find "$SCENE_DIR_FS" -name '*.unity' -type f 2>/dev/null | sort)"
+  if [ -n "$FOUND_ALL" ]; then
+    PICK="$(printf '%s\n' "$FOUND_ALL" | grep -v 'SampleScene' | head -1 || true)"
+    if [ -z "$PICK" ]; then
+      PICK="$(printf '%s\n' "$FOUND_ALL" | head -1 || true)"
+    fi
+    if [ -n "$PICK" ]; then
+      SCENE_REL="Assets/Scenes/$(basename -- "$PICK")"
+    fi
+  fi
+fi
+
+# Recompile: the editor auto-imports the copied file; ask for a refresh
+# when the group exists (best-effort), then poll for compile errors.
+timeout 30 unity command --project-path "$PROJECT" asset refresh >/dev/null 2>&1 || true
+for _wt in $(seq 1 12); do
+  CONSOLE_OUT="$(timeout 15 unity command --project-path "$PROJECT" console get --level error 2>&1 || true)"
+  if printf '%s' "$CONSOLE_OUT" | grep -qi "still settling\|not serviceable"; then
+    sleep 5
+    continue
+  fi
+  break
+done
+
+EVAL_CODE="WalkthroughTool.EnsureScene(\"$SCENE_REL\"); WalkthroughTool.Render(\"$REL_FRAMES\", $FPS, $SECONDS_WANT, $W, $H);"
+RC=1
+for _try in $(seq 1 36); do
+  timeout "$TIMEOUT" unity command --project-path "$PROJECT" script eval -- --code "$EVAL_CODE" > "$EVAL_TMP" 2>&1
+  RC=$?
+  if grep -q "WALKTHROUGH-DONE" "$EVAL_TMP" 2>/dev/null; then
+    RC=0
+    break
+  fi
+  if [ $RC -ne 0 ] && grep -q -i "still settling\|not serviceable" "$EVAL_TMP"; then
+    sleep 5
+    continue
+  fi
+  break
+done
+if [ $RC -ne 0 ]; then
+  echo "unity-walkthrough: script eval failed (exit $RC):" >&2
+  cat "$EVAL_TMP" >&2 || true
+  if [ -f "$PROJECT/unity-live.log" ]; then
+    echo "--- unity-live.log tail ---" >&2
+    tail -n 25 -- "$PROJECT/unity-live.log" >&2 || true
+  fi
+  rm -f "$EVAL_TMP"
+  exit $RC
+fi
+rm -f "$EVAL_TMP"
+
+TOTAL_FRAMES=$((FPS * SECONDS_WANT))
+HAVE_FRAMES="$(find "$FS_FRAMES" -maxdepth 1 -name 'frame_*.png' -type f 2>/dev/null | wc -l | tr -d ' ')"
+if [ "$HAVE_FRAMES" -lt "$TOTAL_FRAMES" ]; then
+  echo "unity-walkthrough: expected $TOTAL_FRAMES frames in $FS_FRAMES, found $HAVE_FRAMES" >&2
+  ls "$FS_FRAMES" >&2 || true
+  exit 1
+fi
+
+ffmpeg -y -framerate "$FPS" -i "$FS_FRAMES/frame_%04d.png" -c:v libx264 -pix_fmt yuv420p -crf 20 -movflags +faststart "$OUT_ABS" >/dev/null 2>&1
+RC=$?
+if [ $RC -ne 0 ]; then
+  echo "unity-walkthrough: ffmpeg encode failed (exit $RC)" >&2
+  ffmpeg -y -framerate "$FPS" -i "$FS_FRAMES/frame_%04d.png" -c:v libx264 -pix_fmt yuv420p -crf 20 -movflags +faststart "$OUT_ABS" >&2 || true
+  exit $RC
+fi
+
+POSTER_IDX=$((TOTAL_FRAMES * 40 / 100))
+if [ "$POSTER_IDX" -lt 1 ]; then POSTER_IDX=1; fi
+if [ "$POSTER_IDX" -gt "$TOTAL_FRAMES" ]; then POSTER_IDX="$TOTAL_FRAMES"; fi
+POSTER_SRC="$(printf '%s/frame_%04d.png' "$FS_FRAMES" "$POSTER_IDX")"
+ffmpeg -y -i "$POSTER_SRC" -q:v 2 "$POSTER_ABS" >/dev/null 2>&1
+RC=$?
+if [ $RC -ne 0 ]; then
+  echo "unity-walkthrough: poster ffmpeg failed (exit $RC)" >&2
+  exit $RC
+fi
+
+if [ "${KEEP_FRAMES:-0}" != "1" ]; then
+  rm -rf "$FS_FRAMES"
+else
+  echo "unity-walkthrough: kept frames in $FS_FRAMES"
+fi
+
+SIZE="$(wc -c < "$OUT_ABS" 2>/dev/null | tr -d ' ')"
+DUR="$(ffprobe -v error -show_entries format=duration -of default=noprint_wrappers=1:nokey=1 "$OUT_ABS" 2>/dev/null || echo "unknown")"
+echo "unity-walkthrough: wrote $OUT_ABS ($SIZE bytes, $DUR s)"
+echo "unity-walkthrough: poster $POSTER_ABS"
+exit 0

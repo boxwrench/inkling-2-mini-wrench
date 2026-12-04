@@ -27,6 +27,14 @@ def main():
         ("shot_steps", work / "project" / "Captures" / "shot_steps.png"),
         ("readme", work / "README.md"),
     ]
+    # The brief says "Captures/x.png"; models sometimes write it beside project/ instead of inside it. Accept both and say so.
+    fixed = []
+    for n, pth in checks:
+        if "Captures" in str(pth) and not pth.exists() and (work / "Captures" / pth.name).exists():
+            fixed.append((n, work / "Captures" / pth.name))
+    alt = dict(fixed)
+    checks = [(n, alt.get(n, pth)) for n, pth in checks]
+    if alt: print("NOTE captures found in work/Captures (not project/Captures): " + ", ".join(alt))
     failed = 0
     for name, path in checks:
         try:
