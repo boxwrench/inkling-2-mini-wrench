@@ -502,9 +502,17 @@ def run(arm_dir, out_dir, generic=False):
 
     htmls = find_html(arm_dir)
     report["details"]["html_files"] = [str(p) for p in htmls]
+    root_index = [p for p in htmls if p.parent == arm_dir and p.name == "index.html"]
     if len(htmls) == 1:
         report["checks"]["one_html"] = True
         report["html"] = str(htmls[0])
+    elif len(htmls) > 1 and root_index:
+        # Several HTML files (usually backup copies). Keep the signal: one_html fails and the
+        # extra files are listed, but the page is still tested so the other checks mean something.
+        report["checks"]["one_html"] = False
+        report["html"] = str(root_index[0])
+        report["details"]["extra_html_files"] = len(htmls) - 1
+        htmls = root_index
     else:
         report["fatal"] = f"expected exactly one HTML file, found {len(htmls)}"
         return report

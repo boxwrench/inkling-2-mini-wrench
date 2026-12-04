@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sunset Cottage</title>
+<style>
+  html,body{margin:0;padding:0;overflow:hidden;background:#000;height:100%}
+  canvas{display:block;width:100vw;height:100vh;cursor:grab}
+  canvas:active{cursor:grabbing}
+  #hint{position:fixed;left:12px;bottom:10px;color:#ffd;font:12px system-ui;opacity:.55;pointer-events:none;text-shadow:0 1px 2px #000}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hint">drag to look · scroll to zoom</div>
+<script>
+const canvas=document.getElementById('c');
+const gl=canvas.getContext('webgl',{antialias:false,alpha:false,premultipliedAlpha:false});
+const VS=`attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}`;
+const FS=`
+precision highp float;
+uniform vec2 uRes; uniform float uTime; uniform float uZoom;
+uniform float uDragYaw; uniform float uDragPitch;
+
+float hash(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
+float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
+ return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y);}
+float fbm(vec2 p){float v=0.,a=.5;for(int i=0;i<5;i++){v+=a*noise(p);p=p*2.03+vec2(19.,7.);a*=.5;}return v;}
+
+float sdBox(vec3 p, vec3 b){vec3 q=abs(p)-b;return length(max(q,0.))+min(max(q.x,max(q.y,q.z)),0.);}
+float sdSphere(vec3 p, float r){return length(p)-r;}
+float cross2d(vec2 a, vec2 b){return a.x*b.y-a.y*b.x;}
+float sdTriangle(vec2 p, vec2 a, vec2 b, vec2 c){
+  vec2 ab=b-a,bc=c-b,ca=a-c;
+  vec2 ap=p-a,bp=p-b,cp=p-c;
+  float c1=cross2d(ab,ap),c2=cross2d(bc,bp),c3=cross2d(ca,cp);
+  float b1=cross2d(bp,c-a),b2=cross2d(cp,a-b),b3=cross2d(ap,b-c);
+  if((c1>0.&&c2>0.&&c3>0.)||(b1>0.&&b2>0.&&b3>0.)){
+    float d=min(min(b1,b2),b3);
+    return sqrt(ap.x*ap.x+ap.y*ap.y-d*d);
+  }
+  float d=min(min(dot(ap,ap),dot(bp,bp)),dot(cp,cp));
+  return sqrt(d);
+}
+float sdPrism(vec3 p, vec2 a, vec2 b, vec2 c){
+  float d=sdTriangle(p.yz,a,b,c);
+  return max(d, abs(p.x)-a.x);
+}
+float map(vec3 p){
+  float d=1e5;
+  // coast slab: box centered (0,-0.14,-2.6) half (7.5,0.14,3.4)
+  d=min(d, sdBox(p-vec3(0,-0.14,-2.6), vec3(7.5,0.14,3.4)));
+  // cottage walls
+  d=min(d, sdBox(p-vec3(0,0.62,-3.0), vec3(0.95,0.62,0.78)));
+  // gable roof: ridge along z
+  {
+    float dd;
+    vec2 q=p.xy;
+    if(q.y>1.24){
+      float w=1.05*(1.0-(q.y-1.24)/0.50);
+      dd=max(abs(q.x)-w, 1.24-q.y);
+    } else {
+      dd=max(abs(q.x)-1.05, 1.24-q.y);
+    }
+    dd=max(dd,abs(p.z+3.0)-1.00);
+    d=min(d,dd);
+  }
+  // door
+  d=min(d, sdBox(p-vec3(0.28,0.34,-2.21), vec3(0.18,0.34,0.06)));
+  // window glass on front face
+  d=min(d, sdBox(p-vec3(-0.42,0.62,-2.10), vec3(0.30,0.30,0.12)));
+  d=min(d, sdBox(p-vec3(0.42,0.62,-2.10), vec3(0.30,0.30,0.12)));
+  // chimney
+  d=min(d, sdBox(p-vec3(0.52,1.55,-3.45), vec3(0.15,0.40,0.15)));
+  // rocks
+  d=min(d, sdSphere(p-vec3(-1.75,0.02,-2.05),0.52));
+  d=min(d, sdSphere(p-vec3(1.55,0.02,-2.2),0.40));
+  d=min(d, sdSphere(p-vec3(-2.45,0.0,-3.55),0.78));
+  d=min(d, sdSphere(p-vec3(2.25,-0.05,-3.9),0.62));
+  d=min(d, sdSphere(p-vec3(-3.9,0.0,-4.35),1.05));
+  d=min(d, sdSphere(p-vec3(3.5,0.0,-4.8),0.95));
+  d=min(d, sdSphere(p-vec3(-5.4,0.0,-5.15),1.35));
+  d=min(d, sdSphere(p-vec3(5.2,-0.1,-5.9),1.35));
+  // seawalled dune behind
+  d=min(d, sdSphere(p-vec3(0,-0.75,-5.6),1.6));
+  return d;
+}
+vec3 grad(vec3 p){
+  float e=0.002;
+  return normalize(vec3(map(p+vec3(e,0,0))-map(p-vec3(e,0,0)),
+                        map(p+vec3(0,e,0))-map(p-vec3(0,e,0)),
+                        map(p+vec3(0,0,e))-map(p-vec3(0,0,-e))));
+}
+void main(){
+  vec2 uv=(gl_FragCoord.xy-0.5*uRes)/min(uRes.x,uRes.y);
+  float t=uTime;
+  float yaw=0.06*sin(t*0.07)+uDragYaw;
+  float pitch=0.0+uDragPitch+0.02*sin(t*0.09);
+  float cy=cos(yaw),sy=sin(yaw),cp=cos(pitch),sp=sin(pitch);
+  vec3 ro=vec3(0.0,1.35,1.15);
+  vec3 forward=normalize(vec3(sy*cp,sp,-cy*cp));
+  vec3 right=normalize(cross(forward,vec3(0,1,0)));
+  vec3 up=cross(right,forward);
+  vec2 px=uv*uZoom;
+  vec3 rd=normalize(forward+right*px.x+up*px.y);
+
+  float h=rd.y;
+  // sky
+  vec3 skyTop=vec3(0.10,0.11,0.32);
+  vec3 skyMid=vec3(0.55,0.25,0.32);
+  vec3 skyHor=vec3(1.00,0.46,0.18);
+  vec3 sky=mix(skyHor,skyMid,smoothstep(0.0,0.20,h));
+  sky=mix(sky,skyTop,smoothstep(0.16,0.75,h));
+  vec3 sunDir=normalize(vec3(-0.30,0.09,-1.0));
+  float sd=max(dot(rd,sunDir),0.0);
+  sky+=vec3(1.0,0.58,0.24)*pow(sd,5.0)*0.9;
+  sky+=vec3(1.0,0.88,0.60)*smoothstep(0.9975,0.9993,sd)*4.0;
+  float horiz=exp(-abs(h)*8.0);
+  sky+=vec3(1.0,0.50,0.22)*horiz*pow(max(dot(normalize(vec3(sunDir.x,0.,sunDir.z)),normalize(vec3(rd.x,0.,rd.z))),0.0),30.0)*0.8;
+  vec3 col=sky;
+
+  // clouds
+  if(h>-0.02){
+    vec2 cp2=vec2(rd.x/(abs(rd.x)+abs(rd.z)+1e-6), h*5.0);
+    float cl=fbm(cp2*vec2(1.6,3.6)+vec2(t*0.02,0.0));
+    float shape=smoothstep(0.50,0.74,cl);
+    float fade=smoothstep(-0.02,0.08,h);
+    vec3 cloudTop=vec3(1.0,0.80,0.66);
+    vec3 cloudBot=vec3(0.52,0.26,0.34);
+    vec3 cloudCol=mix(cloudBot,cloudTop,smoothstep(0.55,0.95,cl));
+    cloudCol+=vec3(1.0,0.5,0.2)*0.35*pow(sd,8.0);
+    col=mix(col,cloudCol,shape*fade*0.90);
+  }
+
+  // ocean plane
+  if(rd.y<0.015){
+    float t2=(-ro.y)/rd.y;
+    if(t2>0.0 && t2<140.0){
+      vec2 p2=ro.xz+rd.xz*t2;
+      float ripple=fbm(p2*vec2(0.8,1.2)+vec2(t*0.35,t*0.22));
+      p2.x+=(ripple-0.5)*0.9; p2.y+=(ripple-0.5)*0.9;
+      float dist=length(p2-ro.xz);
+      vec3 oceanDeep=vec3(0.015,0.10,0.20);
+      vec3 oceanHor=vec3(0.80,0.30,0.16);
+      vec3 ocol=mix(oceanHor,oceanDeep,smoothstep(1.5,55.0,dist));
+      vec3 glintDir=normalize(vec3(sunDir.x,0.35,sunDir.z));
+      float g=pow(max(dot(normalize(vec3(rd.x,0.35,rd.z)),glintDir),0.0),18.0);
+      float shimmer=0.35+0.65*noise(p2*3.0+vec2(t*1.5,t));
+      ocol+=vec3(1.0,0.55,0.25)*g*g*shimmer*1.6;
+      float wl=0.5+0.5*sin(p2.y*2.0-t*1.6+fbm(p2*0.4)*4.0);
+      ocol*=1.0-0.10*wl*smoothstep(40.0,3.0,dist);
+      float fade=1.0-smoothstep(60.0,95.0,dist);
+      col=mix(col,ocol,fade);
+    }
+  }
+
+  // raymarch
+  vec3 p=ro;
+  float tSdf=0.0; float hit=-1.0; vec3 hitP=vec3(0);
+  for(int i=0;i<80;i++){
+    float d=map(p);
+    if(d<0.012){hit=tSdf;hitP=p;break;}
+    if(tSdf>90.0)break;
+    p+=rd*d*0.9; tSdf+=d*0.9;
+  }
+  if(hit>0.0){
+    vec3 n=grad(hitP);
+    float sun=max(dot(n,sunDir),0.0);
+    vec3 lit;
+    int surf=0;
+    vec3 bounce=vec3(0.42,0.24,0.28)*0.75;
+    if(hitP.y<0.0){
+      surf=1;
+      vec3 base=mix(vec3(0.16,0.11,0.10),vec3(0.38,0.26,0.17),fbm(hitP.xz*2.2));
+      base*=0.85+0.15*fbm(hitP.xz*5.0);
+      lit=base*(0.30+0.85*sun)+base*bounce;
+      lit+=vec3(1.0,0.45,0.18)*pow(max(dot(reflect(-sunDir,n),rd),0.0),14.0)*0.45;
+    } else if(hitP.y<0.98 && abs(hitP.x)<0.95 && abs(hitP.z+3.0)<1.05){
+      surf=2;
+      vec3 wall=mix(vec3(0.74,0.55,0.40),vec3(0.86,0.64,0.44),fbm(hitP.xz*4.0));
+      lit=wall*(0.44+0.9*sun)+wall*bounce;
+      // front-facing windows (+z normal) warm glow
+      if(n.z>0.25){
+        float isWin=0.0;
+        if(abs(hitP.x+0.42)<0.32 && hitP.y>0.44 && hitP.y<0.95) isWin=1.0;
+        if(abs(hitP.x-0.42)<0.32 && hitP.y>0.44 && hitP.y<0.95) isWin=1.0;
+        float wy=smoothstep(0.42,0.48,hitP.y)*smoothstep(0.96,0.90,hitP.y);
+        isWin=max(isWin, smoothstep(0.36,0.28,abs(hitP.x+0.42))*wy);
+        isWin=max(isWin, smoothstep(0.36,0.28,abs(hitP.x-0.42))*wy);
+        if(hitP.z>-2.16){ if(abs(hitP.x+0.42)<0.32 && hitP.y>0.40 && hitP.y<0.94) isWin=1.0;
+                      if(abs(hitP.x-0.42)<0.32 && hitP.y>0.40 && hitP.y<0.94) isWin=1.0; }
+        float muX=smoothstep(0.03,0.012,abs(fract(hitP.x*1.0)+0.0))*0.0;
+        float mull=(smoothstep(0.035,0.015,abs(hitP.x+0.42))+smoothstep(0.035,0.015,abs(hitP.x-0.42)))*wy;
+        vec3 glass=vec3(1.0,0.48,0.12)*4.0*(0.92+0.08*sin(t*2.5+hitP.x*9.0));
+        lit=mix(lit,glass,isWin*1.0);
+        lit+=vec3(1.0,0.50,0.20)*isWin*0.4;
+        lit*=1.0-mull*0.30;
+      }
+      // door on front
+      if(n.z>0.25 && abs(hitP.x-0.28)<0.20 && hitP.y<0.40){
+        lit=vec3(0.13,0.09,0.07);
+      }
+    } else {
+      surf=3;
+      vec3 base;
+      if(hitP.y>1.05 && abs(hitP.x)<1.12){
+        base=vec3(0.30,0.16,0.16);
+        base*=0.85+0.15*fbm(hitP.xz*3.0);
+      } else if(abs(hitP.x-0.52)<0.22 && abs(hitP.z+3.45)<0.22 && hitP.y>1.2){
+        base=vec3(0.40,0.21,0.15);
+      } else {
+        base=mix(vec3(0.18,0.14,0.13),vec3(0.38,0.29,0.22),fbm(hitP.xz*2.0+hitP.y*2.0));
+      }
+      lit=base*(0.30+0.85*sun)+base*bounce;
+      lit+=vec3(1.0,0.45,0.18)*pow(max(dot(reflect(-sunDir,n),rd),0.0),18.0)*0.4;
+      lit+=vec3(1.0,0.42,0.20)*pow(sun,3.0)*0.16;
+    }
+    col=lit;
+    col=mix(col,skyHor,smoothstep(6.0,55.0,hit)*0.7);
+  }
+
+  col=pow(col,vec3(0.92));
+  float vig=1.0-0.32*dot(uv,uv);
+  col*=vig;
+  col+=(hash(gl_FragCoord.xy+fract(uTime))-0.5)/255.0;
+  gl_FragColor=vec4(col,1.0);
+}
+`;
+const vs=gl.createShader(gl.VERTEX_SHADER); gl.shaderSource(vs,VS); gl.compileShader(vs);
+const fs=gl.createShader(gl.FRAGMENT_SHADER); gl.shaderSource(fs,FS); gl.compileShader(fs);
+console.log(gl.getShaderInfoLog(fs));
+const prog=gl.createProgram(); gl.attachShader(prog,vs); gl.attachShader(prog,fs); gl.linkProgram(prog);
+gl.useProgram(prog);
+const buf=gl.createBuffer();
+gl.bindBuffer(gl.ARRAY_BUFFER,buf);
+gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1, 1,-1, -1,1, 1,1]),gl.STATIC_DRAW);
+const aP=gl.getAttribLocation(prog,'p');
+gl.enableVertexAttribArray(aP);
+gl.vertexAttribPointer(aP,2,gl.FLOAT,false,0,0);
+const uRes=gl.getUniformLocation(prog,'uRes');
+const uTime=gl.getUniformLocation(prog,'uTime');
+const uZoom=gl.getUniformLocation(prog,'uZoom');
+const uDragYaw=gl.getUniformLocation(prog,'uDragYaw');
+const uDragPitch=gl.getUniformLocation(prog,'uDragPitch');
+let W=0,H=0;
+function resize(){W=canvas.width=innerWidth;H=canvas.height=innerHeight;gl.viewport(0,0,W,H);}
+addEventListener('resize',resize); resize();
+let yaw=0,pitch=0,zoom=1,dragging=false,lx=0,ly=0;
+canvas.addEventListener('pointerdown',e=>{dragging=true;lx=e.clientX;ly=e.clientY;canvas.setPointerCapture(e.pointerId);});
+canvas.addEventListener('pointermove',e=>{if(dragging){yaw+=(e.clientX-lx)*0.005;pitch+=(e.clientY-ly)*0.004;pitch=Math.max(-0.5,Math.min(0.5,pitch));lx=e.clientX;ly=e.clientY;}});
+addEventListener('pointerup',()=>dragging=false);
+canvas.addEventListener('wheel',e=>{e.preventDefault();zoom*=Math.exp(-e.deltaY*0.001);zoom=Math.max(0.4,Math.min(3.0,zoom));},{passive:false});
+const t0=performance.now();
+function frame(now){
+  const t=(now-t0)/1000;
+  gl.uniform2f(uRes,W,H); gl.uniform1f(uTime,t); gl.uniform1f(uZoom,zoom);
+  gl.uniform1f(uDragYaw,yaw); gl.uniform1f(uDragPitch,pitch);
+  gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

@@ -25,3 +25,10 @@ Notes
 - The first T44 attempt hung for 33 minutes on `blender -V` inside the model's command and was restarted. Kept as `t44-bl-S2-high-hung-blender-V`. Idea for later: a short timeout on quick Blender probes plus a default shell timeout in the budget extension, so a hang becomes an error the model sees.
 
 Profiles were produced with `bench-suite-local/tools/run-profile.py`. Its call categories are approximate; time and token totals are exact.
+
+## Addendum: T46-T48 (showpiece and shader scene)
+- Dusk-pagoda showpiece: `high` finished sooner and looked better than `low`; the first `low` run kept making tool calls after it was done (about 6 minutes of copying backups). A reworded stop text (end the session by replying with no tool call; status lines are from the harness, not the user) made `low` stop itself at 52% of budget, and all three shader runs with it stopped before the cap.
+- The checker cannot see content: the 600 s shader run passed 7/7 with no cottage in the picture. Rate looks by eye.
+- The new "save a runnable version" wording led to many backup HTML copies, failing the one-file check. `check_lighthouse.py` now still tests the root `index.html` and reports the extra files as a failed `one_html` check.
+- `bench-suite-local/tools/page-video.py` records a page on a controlled clock (each frame advances page time by 1/fps) so software-rendered scenes play at true speed in a video.
+- Ember (muse-ember-1.0, xhigh) was run on the shader brief as a reference: 92 s, no way to look at its page. It is stronger than Inkling 2 Mini, not an upper bound.

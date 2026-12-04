@@ -131,6 +131,18 @@ check("verify 80% is refinement", t80.content.includes("phase refinement"));
 const { tail: t10 } = await blockAt(10, { mode: "verify", phases: "25,55,90" });
 check("verify 10% is production", t10.content.includes("phase production"));
 
+console.log("\n=== budget-clock floor2 (finish instructions) ===");
+{
+  const r = await blockAt(80, { mode: "floor2", phases: "30,70,90", floor: 40 });
+  check("floor2 80% refinement has finish line", r.tail.content.includes("reply with a short final summary and make no tool call"));
+  const d = await blockAt(95, { mode: "floor2", phases: "30,70,90", floor: 40 });
+  check("floor2 95% delivery has stop-now line", d.tail.content.includes("Stop now: reply with a short final summary and no tool call"));
+  const q = await blockAt(50, { mode: "floor2", phases: "30,70,90", floor: 40 });
+  check("floor2 50% production has no finish line", !q.tail.content.includes("final summary"));
+  const f = await blockAt(95, { mode: "floor", phases: "30,70,90", floor: 40 });
+  check("floor 95% unchanged (no stop-now line)", !f.tail.content.includes("Stop now"));
+}
+
 console.log("\n--- BUDGET_SECONDS unset: extension does nothing ---");
 delete process.env.BUDGET_SECONDS;
 delete process.env.BUDGET_PHASES;

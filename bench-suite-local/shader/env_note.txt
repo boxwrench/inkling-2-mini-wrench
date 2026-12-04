@@ -1,0 +1,1 @@
+There is no network here. Plain WebGL is fine; the three.js r160 core module is also available at `./vendor/three.module.min.js` (copied into the work folder) if you want it. Do not fetch any other file. Write the page to ./index.html in the current folder.

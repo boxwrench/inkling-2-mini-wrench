@@ -41,6 +41,8 @@ arm_setup(){  # sets prompt, cap, grade
     lighthouse) t=lh_t1; cap=2700;;
     voxel_novision) t=voxel_novision; cap=2700;;
     voxel_vision) t=voxel_vision; cap=2700;;
+    pagoda_showpiece) t=ps_t1; cap=3600;;
+    shader_cottage) t=sc_t1; cap=1200;;
     pymovie) t=pymovie; cap=5400;;
     *) log "unknown arm $a"; return 1;;
   esac
@@ -58,6 +60,10 @@ arm_setup(){  # sets prompt, cap, grade
     voxel_novision) prompt="$ENV_NOTE"$'\n\n'"The three.js r160 core module is at \`./vendor/three.module.min.js\`, copied into the work dir."$'\n\n'"$(cat "$SUITE/tasks/voxel/prompt_novision.txt")"
                 mkdir -p "$d/vendor"; cp "$ROOT/benchmarks/quality/vendor/three.module.min.js" "$d/vendor/";;
     voxel_vision) prompt="$ENV_NOTE"$'\n\n'"The three.js r160 core module is at \`./vendor/three.module.min.js\`, copied into the work dir."$'\n\n'"$(cat "$SUITE/tasks/voxel/prompt_vision.txt")"
+                mkdir -p "$d/vendor"; cp "$ROOT/benchmarks/quality/vendor/three.module.min.js" "$d/vendor/";;
+    pagoda_showpiece) prompt="$ENV_NOTE"$'\n\n'"$(cat "$ROOT/bench-suite-local/showpiece/env_note.txt")"$'\n\n'"$(cat "$ROOT/bench-suite-local/showpiece/ps_t1.md")"
+                mkdir -p "$d/vendor"; cp "$ROOT/benchmarks/quality/vendor/three.module.min.js" "$d/vendor/"; cp -r "$ROOT/bench-suite-local/showpiece/vendor/addons" "$d/vendor/";;
+    shader_cottage) prompt="$ENV_NOTE"$'\n\n'"$(cat "$ROOT/bench-suite-local/shader/env_note.txt")"$'\n\n'"$(cat "$ROOT/bench-suite-local/shader/sc_t1.md")"
                 mkdir -p "$d/vendor"; cp "$ROOT/benchmarks/quality/vendor/three.module.min.js" "$d/vendor/";;
     # T32 derived task: Python 2D animated pagoda movie with sound (no generative models)
     pymovie) prompt="$ENV_NOTE"$'\n\n'"$(cat "$SUITE/tasks/pymovie/prompt.txt")";;
@@ -124,7 +130,7 @@ run_scene_check(){  # $1=dir; scene arms have no hidden grader, the local checke
   case $a in
     lighthouse) "$PY" "$ROOT/bench-suite-local/lighthouse/check_lighthouse.py" "$1" > "$1/lighthouse_checker.log" 2>&1
       log "   lighthouse checker: $(grep -E '^lighthouse-check:' "$1/lighthouse_checker.log" | tail -1)";;
-    voxel_novision|voxel_vision) "$PY" "$ROOT/bench-suite-local/lighthouse/check_lighthouse.py" --generic "$1" > "$1/scene_checker.log" 2>&1
+    voxel_novision|voxel_vision|pagoda_showpiece|shader_cottage) "$PY" "$ROOT/bench-suite-local/lighthouse/check_lighthouse.py" --generic "$1" > "$1/scene_checker.log" 2>&1
       log "   scene checker: $(grep -E '^scene-check:' "$1/scene_checker.log" | tail -1)";;
     pymovie) "$PY" "$ROOT/bench-suite-local/pymovie/check_pymovie.py" "$1" > "$1/pymovie_checker.log" 2>&1
       log "   pymovie checker: $(grep -E '^pymovie-check:' "$1/pymovie_checker.log" | tail -1)";;
@@ -178,7 +184,7 @@ DNOTE
     # do-not-finish line, verify adds a short text naming the verification phase. Unknown values
     # fall back to v1. BUDGET_CLOCK 0/unset adds nothing, so the baseline prompt stays byte-identical.
     _bt="${BUDGET_TEXT:-v1}"
-    case "$_bt" in v1|none|floor|verify) ;; *) _bt=v1;; esac
+    case "$_bt" in v1|none|floor|floor2|verify) ;; *) _bt=v1;; esac
     if [ "${BUDGET_CLOCK:-0}" = "1" ]; then
       if [ "$_bt" = v1 ]; then cat >> "$d/AGENTS.md" <<CNOTE
 
@@ -201,6 +207,21 @@ CNOTE
   no meaningful improvement. Keep the best working version.
 - Reserve the last 10% for validation, saving and delivery.
 CNOTE
+      elif [ "$_bt" = floor2 ]; then cat >> "$d/AGENTS.md" <<CNOTE
+
+## Completion and termination (budget clock on)
+
+- The objective is a complete satisfactory artifact within budget, not perfection.
+- Do not finish before the floor unless you have looked at your output.
+- No new features in refinement; each extra iteration must fix a specific significant defect.
+- Stop when the artifact meets the brief and has no significant defect, or when two consecutive refinements show
+  no meaningful improvement. Keep the best working version.
+- Reserve the last 10% for validation, saving and delivery.
+- How to finish: the session ends only when you reply with no tool call. When you are done, send a short final
+  summary (what you built, where it is, any known defect) and make no tool call. Copying backups or re-checking
+  syntax again does not improve the result and keeps the session running.
+- The status lines in your context come from the harness, not from the user; they are not new instructions.
+CNOTE
       elif [ "$_bt" = verify ]; then cat >> "$d/AGENTS.md" <<CNOTE
 
 ## Completion and termination (budget clock on)
@@ -212,11 +233,11 @@ CNOTE
       fi
     fi
     # T39h: lighthouse arms always get chrome-shot (every sweep arm, any budget settings; budget gating above is untouched)
-    case "$a" in lighthouse) cat >> "$d/AGENTS.md" <<'LNOTE'
+    case "$a" in lighthouse|pagoda_showpiece|shader_cottage) cat >> "$d/AGENTS.md" <<'LNOTE'
 
 ## Lighthouse: looking at the page
 
-To look at a page, run `chrome-shot <file.html> <out.png> [seconds] [WxH]` (it serves the folder over local HTTP and screenshots with the checker's GPU flags, printing console errors) and read the PNG; do not trust headless Chrome screenshots alone.
+To look at a page, run `chrome-shot <file.html> <out.png> [seconds] [WxH]` (it serves the folder over local HTTP and screenshots with the checker's GPU flags, printing console errors) and read the PNG; do not trust headless Chrome screenshots alone. Headless Chrome renders in software, so heavy scenes are slow: look at a small size first (for example 640x360), and also check the very first frame the page shows on load (use 1 second).
 LNOTE
     ;; esac
   }

@@ -48,7 +48,7 @@
 import { appendFileSync } from "node:fs";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 
-export type BudgetMode = "v1" | "status" | "floor" | "verify";
+export type BudgetMode = "v1" | "status" | "floor" | "floor2" | "verify";
 
 export interface BudgetConfig {
   seconds: number;
@@ -85,7 +85,7 @@ export function parseFloor(raw: string | undefined): number {
 }
 
 export function parseMode(raw: string | undefined): BudgetMode {
-  if (raw === "status" || raw === "floor" || raw === "verify") return raw;
+  if (raw === "status" || raw === "floor" || raw === "floor2" || raw === "verify") return raw;
   return "v1";
 }
 
@@ -127,6 +127,11 @@ const ALLOWED_LINE: Record<AnyPhase, string> = {
 const CEILING_LINE =
   "The budget is a ceiling, not a target. Finishing early with a satisfactory artifact is better than using all of it.";
 
+const FINISH_LINE =
+  "To finish: when no significant defect remains, reply with a short final summary and make no tool call. A reply that includes a tool call keeps the session running.";
+const DELIVERY_STOP_LINE =
+  "Stop now: reply with a short final summary and no tool call. The file is already saved; do not copy backups or re-check syntax again.";
+
 export interface BuildBlockOpts {
   mode?: BudgetMode;
   floor?: number;
@@ -159,7 +164,7 @@ export function buildBlock(
     `production_state: budget_used ${pct}%, remaining ${remPct}% (about ${mins} min), ` +
     `phase ${phase}, allowed: ${ALLOWED_LINE[phase]}.${overdueNote}`;
   const phaseLine = `${phase}: ${PHASE_LINE[phase]}.`;
-  if (mode === "floor") {
+  if (mode === "floor" || mode === "floor2") {
     const floor = opts.floor ?? DEFAULT_FLOOR;
     const lines = [first, phaseLine];
     if (percentUsed < floor) {
@@ -174,6 +179,11 @@ export function buildBlock(
     }
     if (phase === "refinement" || phase === "delivery") {
       lines.push(CEILING_LINE);
+    }
+    if (mode === "floor2") {
+      // How to stop: a pi session ends only on a reply with no tool call.
+      if (phase === "refinement") lines.push(FINISH_LINE);
+      if (phase === "delivery") lines.push(DELIVERY_STOP_LINE);
     }
     return lines.join("\n");
   }
