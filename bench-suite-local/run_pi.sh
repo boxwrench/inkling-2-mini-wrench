@@ -5,6 +5,7 @@
 #   MODEL_ID=<pi model id> LABEL=<label> [ARMS="..."] [THINKING=low|medium|high] [PI_TOOLS=...] \
 #   [PI_BIN=<pi binary>] [PI_AGENT_DIR=<pi config dir>] [MODEL_URL=http://127.0.0.1:8196/v1] \
 #   [BL_DEFER=1] [REVISE=1] [REVISE_THINKING=high] [REVISE_CAP=1800] [REVISE_PROMPT_FILE=<file>] \
+#   [WORLD=<world>] [VOXEL8_PROMPT_FILE=<file>] (arm voxel8 only) \
 #   bash bench-suite-local/run_pi.sh
 # Sessions stay in the work dir (--session-dir <work>/sessions, --session-id pi-<arm>), so token and
 # tool-call counts come from pi's own JSONL session log. pi's per-turn output limit is the model's
@@ -19,6 +20,10 @@
 # preview stills (at most 8 frames at 640x360 or smaller). The finish check for those arms then
 # accepts render.json plus the .blend instead of the mp4. Default 0: every arm and prompt is
 # byte-identical to the unpatched runner.
+# voxel8 (8-World Voxel Art Benchmark, one run per world): needs WORLD and VOXEL8_PROMPT_FILE
+# (a prompts/base/voxel8-<world>.txt in the Qwen repo). The prompt is read from that file
+# verbatim behind the standard ENV_NOTE and vendor line; the generic page checker runs as
+# voxel8_checker.log and the deliverable left in the run folder is index.html.
 set -u
 CAP_DIR="$(cd "$(dirname "$0")" && pwd)/capability"; SUITE="$(cd "$CAP_DIR/.." && pwd)"; ROOT="$(cd "$SUITE/.." && pwd)"
 export PATH="$ROOT/tools/bin:$HOME/.local/bin:$PATH"  # local OpenSCAD wrapper (T33a); unity CLI (unity_pagoda)
@@ -49,6 +54,8 @@ arm_setup(){  # sets prompt, cap, grade
     pagoda_showpiece) t=ps_t1; cap=3600;;
     shader_cottage) t=sc_t1; cap=1200;;
     shader_space) t=ss_t1; cap=1200;;
+    voxel8) cap=1800;;
+    film_env) cap=7200;;
     pymovie) t=pymovie; cap=5400;;
     pymovie3d) t=pymovie3d; cap=7200;;
     unity_pagoda) t=unity_pagoda; cap=5400;;
@@ -75,6 +82,13 @@ arm_setup(){  # sets prompt, cap, grade
                 mkdir -p "$d/vendor"; cp "$ROOT/benchmarks/quality/vendor/three.module.min.js" "$d/vendor/";;
     shader_space) prompt="$ENV_NOTE"$'\n\n'"$(cat "$ROOT/bench-suite-local/shader/env_note.txt")"$'\n\n'"$(cat "$ROOT/bench-suite-local/shader/ss_t1.md")"
                 mkdir -p "$d/vendor"; cp "$ROOT/benchmarks/quality/vendor/three.module.min.js" "$d/vendor/";;
+    voxel8) if [ -z "${WORLD:-}" ]; then log "voxel8: WORLD not set (expected one of medieval-castle, mediterranean-harbor, floating-sky-island, pirate-cove, jungle-temple, treehouse-village, cyberpunk-alley, alpine-village)"; return 1; fi
+            if [ -z "${VOXEL8_PROMPT_FILE:-}" ] || [ ! -f "$VOXEL8_PROMPT_FILE" ]; then log "voxel8: VOXEL8_PROMPT_FILE not found: ${VOXEL8_PROMPT_FILE:-<unset>}"; return 1; fi
+            prompt="$ENV_NOTE"$'\n\n'"The three.js r160 core module is at \`./vendor/three.module.min.js\`, copied into the work dir."$'\n\n'"$(cat "$VOXEL8_PROMPT_FILE")"
+            mkdir -p "$d/vendor"; cp "$ROOT/benchmarks/quality/vendor/three.module.min.js" "$d/vendor/"; cp -r "$ROOT/bench-suite-local/showpiece/vendor/addons" "$d/vendor/";;
+    # film_env: environment film brief from the Qwen repo (BRIEF_FILE=<results/briefs/...txt>), checked by check_film_env.py
+    film_env) if [ -z "${BRIEF_FILE:-}" ] || [ ! -f "$BRIEF_FILE" ]; then log "film_env: BRIEF_FILE not found: ${BRIEF_FILE:-<unset>}"; return 1; fi
+            prompt="$ENV_NOTE"$'\n\n'"$(grep -v '^# recipe:' "$BRIEF_FILE")";;
     # T32 derived task: Python 2D animated pagoda movie with sound (no generative models)
     pymovie) prompt="$ENV_NOTE"$'\n\n'"$(cat "$SUITE/tasks/pymovie/prompt.txt")";;
     # T32-derived 3D task: Python 3D animated pagoda movie with sound (no generative models)
@@ -193,10 +207,14 @@ run_scene_check(){  # $1=dir; scene arms have no hidden grader, the local checke
       log "   lighthouse checker: $(grep -E '^lighthouse-check:' "$1/lighthouse_checker.log" | tail -1)";;
     voxel_novision|voxel_vision|pagoda_showpiece|shader_cottage|shader_space) "$PY" "$ROOT/bench-suite-local/lighthouse/check_lighthouse.py" --generic "$1" > "$1/scene_checker.log" 2>&1
       log "   scene checker: $(grep -E '^scene-check:' "$1/scene_checker.log" | tail -1)";;
+    voxel8) "$PY" "$ROOT/bench-suite-local/lighthouse/check_lighthouse.py" --generic "$1" > "$1/voxel8_checker.log" 2>&1
+      log "   voxel8 checker: $(grep -E '^scene-check:' "$1/voxel8_checker.log" | tail -1)";;
     pymovie) "$PY" "$ROOT/bench-suite-local/pymovie/check_pymovie.py" "$1" > "$1/pymovie_checker.log" 2>&1
       log "   pymovie checker: $(grep -E '^pymovie-check:' "$1/pymovie_checker.log" | tail -1)";;
     pymovie3d) "$PY" "$ROOT/bench-suite-local/pymovie3d/check_pymovie3d.py" "$1" > "$1/pymovie3d_checker.log" 2>&1
       log "   pymovie3d checker: $(grep -E '^pymovie3d-check:' "$1/pymovie3d_checker.log" | tail -1)";;
+    film_env) python3 "$ROOT/bench-suite-local/pymovie3d/check_film_env.py" "$1" > "$1/film_env_checker.log" 2>&1
+      log "   film_env checker: $(grep -E '^film-check:' "$1/film_env_checker.log" | tail -1)";;
     unity_pagoda) python3 "$ROOT/bench-suite-local/unity/check_unity_pagoda.py" "$1" > "$1/unity_checker.log" 2>&1
       log "   unity checker: $(grep -E '^unity-check:' "$1/unity_checker.log" | tail -1)";;
   esac
@@ -300,7 +318,7 @@ CNOTE
       fi
     fi
     # T39h: lighthouse arms always get chrome-shot (every sweep arm, any budget settings; budget gating above is untouched)
-    case "$a" in lighthouse|pagoda_showpiece|shader_cottage|shader_space) cat >> "$d/AGENTS.md" <<'LNOTE'
+    case "$a" in lighthouse|pagoda_showpiece|shader_cottage|shader_space|voxel8) cat >> "$d/AGENTS.md" <<'LNOTE'
 
 ## Lighthouse: looking at the page
 

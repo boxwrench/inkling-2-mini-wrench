@@ -4,4 +4,4 @@ Picture it: a five-tier pagoda in red lacquer with dark tiled roofs whose eaves 
 
 Sizes (1 unit = 1 m): pagoda about 30 m tall and 12 m wide at the base, platform 1.5 m high, torii about 6 m tall, pines 8 to 12 m, the whole garden about 80 m across. Eye height 1.7 m.
 
-Deliver, saved in the project: the scene `Assets/Scenes/PagodaGarden.unity` with the walk camera starting at the torii looking up the path; `project/Captures/turntable.png` of the pagoda; three shots in `Captures/` (from the torii, from the pond's edge, looking up from the steps); and `README.md` in this folder saying what you built, what works and what does not.
+Deliver, saved in the project: the scene `Assets/Scenes/PagodaGarden.unity` with the walk camera starting at the torii looking up the path; `project/Captures/turntable.png` of the pagoda; three shots in `project/Captures/` (from the torii, from the pond's edge, looking up from the steps); and `README.md` in this folder saying what you built, what works and what does not.
