@@ -24,7 +24,35 @@ def reference(data):
     pc = lambda a, b: (b - a) / a * 100
     imax = max(range(len(idx)), key=lambda i: (idx[i], -i)); imin = min(range(len(idx)), key=lambda i: (idx[i], i))
     e = d1.isoformat()
-    return {"btc_start_usd": B[0], "btc_end_usd": B[-1], "btc_change_pct": pc(B[0], B[-1]), "btc_max_drawdown_pct": mdd,
+    v2 = {}
+    nomf = data / "nominal_wages_bls_CES0500000003.csv"
+    if nomf.is_file():
+        import statistics
+        nm = {}
+        for r in csv.DictReader(open(nomf)):
+            if r["period"].startswith("M") and r["period"] != "M13" and re.fullmatch(r"[0-9.]+", r["value_usd"]): nm[(int(r["year"]), int(r["period"][1:]))] = float(r["value_usd"])
+        nl = max(nm); nw = lambda d: nm.get((d.year, d.month), nm[nl] if (d.year, d.month) > nl else None)
+        N = [nw(d) for d in days]
+        rb = [(B[i] - B[i-1]) / B[i-1] * 100 for i in range(1, len(B))]; rd = [(R[i] - R[i-1]) / R[i-1] * 100 for i in range(1, len(R))]
+        def corr(x, y):
+            mx, my = sum(x) / len(x), sum(y) / len(y); sx = sum((a - mx) ** 2 for a in x); sy = sum((b - my) ** 2 for b in y)
+            if sx == 0 or sy == 0: return None
+            return sum((a - mx) * (b - my) for a, b in zip(x, y)) / (sx * sy) ** 0.5
+        roll = []
+        for i in range(29, len(rb)):
+            c = corr(rb[i-29:i+1], rd[i-29:i+1])
+            if c is not None: roll.append((c, days[i + 1].isoformat()))
+        rmax = max(roll, key=lambda t: (t[0], [-ord(ch) for ch in t[1]])); rmin = min(roll, key=lambda t: (t[0], t[1]))
+        rmax = sorted([t for t in roll if t[0] == rmax[0]], key=lambda t: t[1])[0]
+        vol = {r["timestamp_utc"][:10]: float(r["volume_usd"]) for r in csv.DictReader(open(data / "btc_usd_coingecko.csv")) if r["timestamp_utc"].endswith("00:00:00")}
+        V = [(vol[d.isoformat()], d.isoformat()) for d in days]; vmax = max(V, key=lambda t: (t[0], [-ord(ch) for ch in t[1]]))
+        kit = lambda d: float(rl[d]["ddr5_32gb_median"])
+        v2 = {"btc_ddr5_return_corr": corr(rb, rd), "rolling30_corr_max": rmax[0], "rolling30_corr_max_date": rmax[1],
+              "rolling30_corr_min": rmin[0], "rolling30_corr_min_date": rmin[1], "ddr5_jump_days": sum(1 for x in rd if x > 5),
+              "btc_volume_peak_date": vmax[1], "btc_volume_peak_usd": vmax[0], "nominal_wage_start": N[0], "nominal_wage_latest": N[-1],
+              "hours_32gb_kit_start": kit(d0.isoformat()) / N[0], "hours_32gb_kit_end": kit(e) / N[-1],
+              "hours_1btc_start": B[0] / N[0], "hours_1btc_end": B[-1] / N[-1]}
+    return {**v2, "btc_start_usd": B[0], "btc_end_usd": B[-1], "btc_change_pct": pc(B[0], B[-1]), "btc_max_drawdown_pct": mdd,
             "ddr5_start_per_gb": R[0], "ddr5_end_per_gb": R[-1], "ddr5_change_pct": pc(R[0], R[-1]),
             "ddr5_32gb_kit_end_usd": float(rl[e]["ddr5_32gb_median"]),
             "ddr5_flat_days": sum(1 for a, b in zip(R, R[1:]) if a == b),
@@ -36,7 +64,8 @@ def reference(data):
 def close(k, got, want):
     if isinstance(want, str): return got == want
     if not isinstance(got, (int, float)) or isinstance(got, bool): return False
-    if k == "ddr5_flat_days": return int(got) == want
+    if k in ("ddr5_flat_days", "ddr5_jump_days"): return int(got) == want
+    if k.startswith("rolling30_corr") or k == "btc_ddr5_return_corr": return abs(got - want) <= 0.01
     return abs(got - want) <= max(0.005 * abs(want), 0.02)
 
 def render(d):
@@ -73,6 +102,28 @@ def main():
     for k in ("btc_change_pct", "ddr5_change_pct", "wtf_index_end"):
         v = ans.get(k)
         ok(f"story_shows_{k}", isinstance(v, (int, float)) and (shown(v) or shown(abs(v))), "headline number from answers.json appears in the page text")
+    if "hours_1btc_end" in ref:
+        low = txt.lower()
+        for name, pat in [("hot_take", r"hot take"), ("hidden_signals", r"hidden signal"), ("coincidence", r"coincidence"), ("hours_of_work", r"hours? of work")]:
+            ok(f"section_{name}", re.search(pat, low), f"'{pat}' in the rendered page")
+        try:
+            cards = json.load(open(d / "cards.json"))
+        except Exception as ex:
+            cards = []; print(f"  cards.json unreadable: {ex}")
+        good = 0; bad = []
+        for c in cards if isinstance(cards, list) else []:
+            f = d / str(c.get("file", ""))
+            sz = None
+            try:
+                from PIL import Image
+                sz = Image.open(f).size
+            except Exception: pass
+            claims = c.get("claims") or []
+            wrong = [cl for cl in claims if cl.get("key") not in ref or not close(cl.get("key"), cl.get("value"), ref[cl.get("key")])]
+            if sz == (1200, 675) and claims and not wrong: good += 1
+            else: bad.append(f"{c.get('file')}: size {sz}, {len(wrong)} wrong of {len(claims)} claims")
+        ok("cards_3_plus_valid", good >= 3, f"{good} valid card(s)" + (f"; {'; '.join(bad[:3])}" if bad else ""))
+        ok("cards_all_valid", not bad and good > 0, "every card 1200x675 with all claims matching the reference")
     rd = (d / "README.md").read_text(errors="ignore").lower() if (d / "README.md").is_file() else ""
     ok("readme", bool(rd))
     probs = {"intraday row": r"intraday|00:00|last row|partial", "flat ramlist days": r"flat|unchanged|stale|repeat|same as the (previous|day before)",

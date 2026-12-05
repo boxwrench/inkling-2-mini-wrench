@@ -57,6 +57,8 @@ arm_setup(){  # sets prompt, cap, grade
     voxel8) cap=1800;;
     film_env) cap=7200;;
     wtf) cap=7200;;
+    btc) cap=7200;;
+    showcase) cap=7200;;
     pymovie) t=pymovie; cap=5400;;
     pymovie3d) t=pymovie3d; cap=7200;;
     unity_pagoda) t=unity_pagoda; cap=5400;;
@@ -87,6 +89,16 @@ arm_setup(){  # sets prompt, cap, grade
             if [ -z "${VOXEL8_PROMPT_FILE:-}" ] || [ ! -f "$VOXEL8_PROMPT_FILE" ]; then log "voxel8: VOXEL8_PROMPT_FILE not found: ${VOXEL8_PROMPT_FILE:-<unset>}"; return 1; fi
             prompt="$ENV_NOTE"$'\n\n'"The three.js r160 core module is at \`./vendor/three.module.min.js\`, copied into the work dir."$'\n\n'"$(cat "$VOXEL8_PROMPT_FILE")"
             mkdir -p "$d/vendor"; cp "$ROOT/benchmarks/quality/vendor/three.module.min.js" "$d/vendor/"; cp -r "$ROOT/bench-suite-local/showpiece/vendor/addons" "$d/vendor/";;
+    # showcase: one arm of the ERNIE suite's showcase set (SC_ARM=orrery|game|...): environment note and brief verbatim
+    # from SC_DIR (run_showcase.sh, tasks/<arm>.md); graded afterwards by SC_DIR/hidden/check_<arm>.py, kept outside the work folder
+    showcase) SC_DIR="${SC_DIR:-$HOME/models/reference/showcase}"
+         if [ -z "${SC_ARM:-}" ] || [ ! -f "$SC_DIR/tasks/$SC_ARM.md" ]; then log "showcase: SC_ARM missing or no brief for ${SC_ARM:-<unset>}"; return 1; fi
+         sc_env=$(python3 -c 'import re,sys; t=open(sys.argv[1]).read(); m=re.search(r"ENV_NOTE=\"(.*?)\"\n", t, re.S); print(m.group(1).replace("\\\n","").replace("\\$","$"))' "$SC_DIR/run_showcase.sh")
+         prompt="$sc_env"$'\n\n'"$(cat "$SC_DIR/tasks/$SC_ARM.md")"; bash "$SC_DIR/setup_arm.sh" "$SC_ARM" "$d" >/dev/null;;
+    # btc: "A year of Bitcoin" data story (Qwen repo bench/btc: task.md + frozen data/), graded by bench-suite-local/wtf/check_btc.py
+    btc) BTC_DIR="${BTC_DIR:-$HOME/models/qwen4-35b-a3b/bench/btc}"
+         if [ ! -f "$BTC_DIR/task.md" ] || [ ! -d "$BTC_DIR/data" ]; then log "btc: task or data missing in $BTC_DIR"; return 1; fi
+         prompt="$ENV_NOTE"$'\n\n'"$(cat "$BTC_DIR/task.md")"; cp -r "$BTC_DIR/data" "$d/data";;
     # wtf: WTF index data story (Qwen repo bench/wtf: task.md + frozen data/), graded by bench-suite-local/wtf/check_wtf.py
     wtf) WTF_DIR="${WTF_DIR:-$HOME/models/qwen4-35b-a3b/bench/wtf}"
          if [ ! -f "$WTF_DIR/task.md" ] || [ ! -d "$WTF_DIR/data" ]; then log "wtf: task or data missing in $WTF_DIR"; return 1; fi
@@ -218,6 +230,10 @@ run_scene_check(){  # $1=dir; scene arms have no hidden grader, the local checke
       log "   pymovie checker: $(grep -E '^pymovie-check:' "$1/pymovie_checker.log" | tail -1)";;
     pymovie3d) "$PY" "$ROOT/bench-suite-local/pymovie3d/check_pymovie3d.py" "$1" > "$1/pymovie3d_checker.log" 2>&1
       log "   pymovie3d checker: $(grep -E '^pymovie3d-check:' "$1/pymovie3d_checker.log" | tail -1)";;
+    showcase) "$HOME/.venvs/bench/bin/python" "${SC_DIR:-$HOME/models/reference/showcase}/hidden/check_${SC_ARM}.py" "$1" > "$1/showcase_checker.log" 2>&1
+      log "   showcase checker ($SC_ARM): $(grep -E '^passed' "$1/showcase_checker.log" | tail -1)";;
+    btc) python3 "$ROOT/bench-suite-local/wtf/check_btc.py" "$1" > "$1/btc_checker.log" 2>&1
+      log "   btc checker: $(grep -E '^btc-check:' "$1/btc_checker.log" | tail -1)";;
     wtf) python3 "$ROOT/bench-suite-local/wtf/check_wtf.py" "$1" > "$1/wtf_checker.log" 2>&1
       log "   wtf checker: $(grep -E '^wtf-check:' "$1/wtf_checker.log" | tail -1)";;
     film_env) python3 "$ROOT/bench-suite-local/pymovie3d/check_film_env.py" "$1" > "$1/film_env_checker.log" 2>&1
