@@ -26,6 +26,19 @@ else:
     for k in ("video_stream","audio_stream","duration_20_40s","min_854x480","five_shots"): out(k, False)
 out("readme", any(d.glob("README*")))
 out("scripts", any(p for p in d.rglob("*.py") if "toolkit" not in p.parts and "sessions" not in p.parts))
+# informational camera-clearance check on the delivered .blend (not counted in the score)
+blends = sorted((b for b in d.rglob("*.blend") if "toolkit" not in b.parts), key=lambda b: b.stat().st_size, reverse=True)
+if blends:
+    cj = d / "camera_check.json"
+    try:
+        r = subprocess.run(["blender", "-b", str(blends[0]), "-P", str(Path(__file__).with_name("camera_check.py")), "--", str(cj)],
+                           capture_output=True, text=True, timeout=600)
+        line = next((l for l in r.stdout.splitlines() if l.startswith("camera-check:")), "camera-check: did not run")
+    except Exception as ex:
+        line = f"camera-check: did not run ({ex})"
+    print(f"  info {line} [{blends[0].name}; not counted]")
+else:
+    print("  info camera-check: no .blend delivered [not counted]")
 n = sum(res.values())
 print(f"film-check: {'PASS' if n == len(res) else 'FAIL'} {n}/{len(res)}")
 json.dump(res, open(d / "film_env_checks.json", "w"), indent=1)
