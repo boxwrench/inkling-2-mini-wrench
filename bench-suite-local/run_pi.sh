@@ -56,6 +56,7 @@ arm_setup(){  # sets prompt, cap, grade
     shader_space) t=ss_t1; cap=1200;;
     voxel8) cap=1800;;
     film_env) cap=7200;;
+    wtf) cap=7200;;
     pymovie) t=pymovie; cap=5400;;
     pymovie3d) t=pymovie3d; cap=7200;;
     unity_pagoda) t=unity_pagoda; cap=5400;;
@@ -86,6 +87,10 @@ arm_setup(){  # sets prompt, cap, grade
             if [ -z "${VOXEL8_PROMPT_FILE:-}" ] || [ ! -f "$VOXEL8_PROMPT_FILE" ]; then log "voxel8: VOXEL8_PROMPT_FILE not found: ${VOXEL8_PROMPT_FILE:-<unset>}"; return 1; fi
             prompt="$ENV_NOTE"$'\n\n'"The three.js r160 core module is at \`./vendor/three.module.min.js\`, copied into the work dir."$'\n\n'"$(cat "$VOXEL8_PROMPT_FILE")"
             mkdir -p "$d/vendor"; cp "$ROOT/benchmarks/quality/vendor/three.module.min.js" "$d/vendor/"; cp -r "$ROOT/bench-suite-local/showpiece/vendor/addons" "$d/vendor/";;
+    # wtf: WTF index data story (Qwen repo bench/wtf: task.md + frozen data/), graded by bench-suite-local/wtf/check_wtf.py
+    wtf) WTF_DIR="${WTF_DIR:-$HOME/models/qwen4-35b-a3b/bench/wtf}"
+         if [ ! -f "$WTF_DIR/task.md" ] || [ ! -d "$WTF_DIR/data" ]; then log "wtf: task or data missing in $WTF_DIR"; return 1; fi
+         prompt="$ENV_NOTE"$'\n\n'"$(cat "$WTF_DIR/task.md")"; cp -r "$WTF_DIR/data" "$d/data";;
     # film_env: environment film brief from the Qwen repo (BRIEF_FILE=<results/briefs/...txt>), checked by check_film_env.py
     film_env) if [ -z "${BRIEF_FILE:-}" ] || [ ! -f "$BRIEF_FILE" ]; then log "film_env: BRIEF_FILE not found: ${BRIEF_FILE:-<unset>}"; return 1; fi
             prompt="$ENV_NOTE"$'\n\n'"$(grep -v '^# recipe:' "$BRIEF_FILE")";;
@@ -213,6 +218,8 @@ run_scene_check(){  # $1=dir; scene arms have no hidden grader, the local checke
       log "   pymovie checker: $(grep -E '^pymovie-check:' "$1/pymovie_checker.log" | tail -1)";;
     pymovie3d) "$PY" "$ROOT/bench-suite-local/pymovie3d/check_pymovie3d.py" "$1" > "$1/pymovie3d_checker.log" 2>&1
       log "   pymovie3d checker: $(grep -E '^pymovie3d-check:' "$1/pymovie3d_checker.log" | tail -1)";;
+    wtf) python3 "$ROOT/bench-suite-local/wtf/check_wtf.py" "$1" > "$1/wtf_checker.log" 2>&1
+      log "   wtf checker: $(grep -E '^wtf-check:' "$1/wtf_checker.log" | tail -1)";;
     film_env) python3 "$ROOT/bench-suite-local/pymovie3d/check_film_env.py" "$1" > "$1/film_env_checker.log" 2>&1
       log "   film_env checker: $(grep -E '^film-check:' "$1/film_env_checker.log" | tail -1)";;
     unity_pagoda) python3 "$ROOT/bench-suite-local/unity/check_unity_pagoda.py" "$1" > "$1/unity_checker.log" 2>&1
